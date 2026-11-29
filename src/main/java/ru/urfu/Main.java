@@ -1,7 +1,6 @@
 package ru.urfu;
 
 import ru.urfu.config.TelegramConfig;
-
 import ru.urfu.transport.telegram.TelegramBot;
 
 import java.time.Clock;

@@ -1,5 +1,6 @@
 package ru.urfu.service.fsm.stats;
 
+import ru.urfu.application.BotResponse;
 import ru.urfu.application.Keyboard;
 import ru.urfu.application.KeyboardButton;
 import ru.urfu.application.KeyboardRow;
@@ -8,8 +9,8 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.analytics.MoodStatistics;
 import ru.urfu.service.analytics.StatisticsPeriod;
-import ru.urfu.service.fsm.FsmResult;
 import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.StepTransition;
 
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -17,59 +18,65 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
- * Управляет диалогом команды /stats
+ * Управляет диалогом команды /stats:
  * предлагает выбрать период, обрабатывает выбор
- * и формирует статистику за указанный период
+ * и формирует статистику за указанный период.
  */
-public class StatsFsmService implements FsmService {
+public class StatsFsmService implements FsmService<StatsSession> {
 
     /**
-     * Сообщение с предложением выбора статистики
+     * Сообщение с предложением выбора статистики.
      */
     private static final String PERIOD_MESSAGE = "Выберите период статистики:";
+
     /**
-     * Сообщение об ошибке - выбор неизвестного периода
+     * Сообщение об ошибке - выбор неизвестного периода.
      */
     private static final String PERIOD_ERROR = "❌ Ошибка: необходимо выбрать один из предложенных периодов";
 
     /**
-     * Сообщение об отсутствии отметок за период
+     * Сообщение об отсутствии отметок за период.
      */
     private static final String NO_ENTRIES = "Записей нет, используйте /checkin";
+
     /**
-     * Шаблон для отображения календарных дат
+     * Шаблон для отображения календарных дат.
      */
     private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
     /**
-     * Шаблон для отображения даты и времени
+     * Шаблон для отображения даты и времени.
      */
     private final DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+
     /**
-     * Идентификаторы пользователей, которые находятся на этапе выбора периода
-     */
-    private final Set<UUID> activeSessions = ConcurrentHashMap.newKeySet();
-    /**
-     * Репозиторий для хранения отметок пользователя
+     * Репозиторий для хранения отметок пользователя.
      */
     private final MoodRepository moodRepository;
+
     /**
-     * Сервис вычисляющий статистику по периоду
+     * Сервис, вычисляющий статистику по периоду.
      */
     private final MoodAnalyticsService moodAnalyticsService;
+
     /**
-     * Источник времени
+     * Источник времени.
      */
     private final Clock clock;
 
     /**
-     * Создает сервис команды статистики
-     * @param moodRepository репозиторий для отметок
-     * @param analyticsService сервис для расчета статистики
-     * @param clock источник времени
+     * Создаёт сервис команды статистики.
+     *
+     * @param moodRepository   репозиторий для отметок
+     * @param analyticsService сервис для расчёта статистики
+     * @param clock            источник времени
      */
     public StatsFsmService(
             MoodRepository moodRepository,
@@ -78,69 +85,57 @@ public class StatsFsmService implements FsmService {
     ) {
         this.moodRepository = Objects.requireNonNull(moodRepository);
         this.moodAnalyticsService = Objects.requireNonNull(analyticsService);
-        this.clock = Objects.requireNonNull(clock).withZone(ZoneOffset.ofHours(3));
+        this.clock = Objects.requireNonNull(clock)
+                .withZone(ZoneOffset.ofHours(3));
     }
 
     /**
-     * Запускает диалог выбора периода статистики
+     * Запускает диалог выбора периода статистики.
+     *
      * @param userId внутренний идентификатор пользователя
-     * @return сообщение с предложением выбрать период
-     * @throws NullPointerException если userId равен null
+     * @return переход к первому шагу диалога
      */
-    public String start(UUID userId) {
-        Objects.requireNonNull(userId, "userId не может быть null");
-        activeSessions.add(userId);
-        return PERIOD_MESSAGE;
-    }
-
-    /**
-     * Запускает диалог выбора периода и формирует клавиатуру
-     * с доступными вариантами
-     * @param userId внутренний идентификатор пользователя
-     * @return результат запуска диалога с клавиатурой
-     */
-    public FsmResult startWithResponse(UUID userId) {
-        String text = start(userId);
-        return new FsmResult(text, Optional.of(createKeyboard()));
-    }
-
     @Override
-    public FsmResult handleWithResponse(UUID userId, String text) {
-        Objects.requireNonNull(userId, "userId не может быть null");
-        if (!activeSessions.contains(userId)) {
-            return new FsmResult(text, Optional.empty());
-        }
+    public StepTransition start(UUID userId) {
+        StatsSession session = new StatsSession(userId);
+        BotResponse response = new BotResponse(PERIOD_MESSAGE, createKeyboard());
+        return new StepTransition(response, session);
+    }
+
+    /**
+     * Обрабатывает выбранный период статистики.
+     *
+     * @param session текущая сессия статистики
+     * @param text    текст сообщения или значение нажатой кнопки
+     * @return переход к статистике или повторный запрос периода
+     */
+    @Override
+    public StepTransition handle(StatsSession session, String text) {
+        Objects.requireNonNull(session, "session не может быть null");
+
         String input = text == null ? "" : text.trim();
-        if ("/exit".equalsIgnoreCase(input)) {
-            activeSessions.remove(userId);
-            return new FsmResult("Выбор периода статистики отменён.",
-                    Optional.empty());
-        }
         StatisticsPeriod period = findPeriod(input);
+
         if (period == null) {
-            return new FsmResult(PERIOD_ERROR, Optional.of(createKeyboard()));
+            return new StepTransition(
+                    new BotResponse(PERIOD_ERROR, createKeyboard()),
+                    session
+            );
         }
 
-        activeSessions.remove(userId);
-        String response = calculateStatistics(userId, period);
-        return new FsmResult(response, Optional.empty());
-    }
-
-
-    @Override
-    public boolean hasActiveSession(UUID userId) {
-        Objects.requireNonNull(userId, "userId не может быть null");
-        return activeSessions.contains(userId);
+        String response = calculateStatistics(session.userId(), period);
+        return new StepTransition(new BotResponse(response));
     }
 
     /**
      * Получает отметки пользователя за указанный период,
-     * вычисляет статистику и формирует ответ
+     * вычисляет статистику и формирует ответ.
+     *
      * @param userId внутренний идентификатор пользователя
      * @param period выбранный период
      * @return статистика или сообщение об отсутствии отметок
      */
-    private String calculateStatistics(UUID userId, StatisticsPeriod period){
+    private String calculateStatistics(UUID userId, StatisticsPeriod period) {
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDateTime from = period.getStart(now);
         LocalDateTime toExclusive = period.getEndExclusive(now);
@@ -151,8 +146,9 @@ public class StatsFsmService implements FsmService {
         MoodStatistics statistics = moodAnalyticsService.calculate(entries);
         return formatStatistics(period, from, toExclusive, statistics);
     }
+
     /**
-     * Находит период по аргументу команды
+     * Находит период по аргументу команды.
      *
      * @param argument аргумент периода
      * @return найденный период или null, если неизвестный аргумент
@@ -167,7 +163,7 @@ public class StatsFsmService implements FsmService {
     }
 
     /**
-     * Формирует итоговое сообщение пользователю
+     * Формирует итоговое сообщение пользователю.
      *
      * @param period      выбранный календарный период
      * @param from        начало периода включительно
@@ -209,7 +205,7 @@ public class StatsFsmService implements FsmService {
     }
 
     /**
-     * Формирует дату, время и оценку одной отметки
+     * Формирует дату, время и оценку одной отметки.
      *
      * @param entry отметка пользователя
      * @return отформатированный текст
@@ -220,7 +216,7 @@ public class StatsFsmService implements FsmService {
     }
 
     /**
-     * Возвращает правильную форму слова "отметка" для заданного количества
+     * Возвращает правильную форму слова "отметка" для заданного количества.
      *
      * @param count количество отметок
      * @return правильная форма слова "отметка"
@@ -231,17 +227,18 @@ public class StatsFsmService implements FsmService {
             return "отметок";
         }
         int lastDigit = count % 10;
-        if (lastDigit == 1) return "отметка";
+        if (lastDigit == 1) {
+            return "отметка";
+        }
         if (lastDigit >= 2 && lastDigit <= 4) {
             return "отметки";
         }
         return "отметок";
-
-
     }
 
     /**
-     * Создает клавиатуру для выбора периода
+     * Создаёт клавиатуру для выбора периода.
+     *
      * @return клавиатура с выбором периода
      */
     private Keyboard createKeyboard() {

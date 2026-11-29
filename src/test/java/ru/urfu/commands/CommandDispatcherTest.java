@@ -3,10 +3,13 @@ package ru.urfu.commands;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.urfu.application.BotResponse;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.checkin.CheckinFsmService;
-import ru.urfu.service.fsm.checkin.InMemoryCheckinSessionStore;
+import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFsmService;
 
 import java.time.Clock;
@@ -22,7 +25,7 @@ class CommandDispatcherTest {
     /**
      * Идентификатор пользователя, от имени которого вызываются команды.
      */
-    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
+    private final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
 
     /**
      * Диспетчер
@@ -30,18 +33,10 @@ class CommandDispatcherTest {
     private CommandDispatcher dispatcher;
 
     /**
-     * Хранилище команд, из которого диспетчер берёт команду по ключу.
+     * Координатор диалоговых сессий, на который диспетчер передаёт ввод.
      */
-    private CommandRegistry registry;
+    private SessionCoordinator sessionCoordinator;
 
-    /**
-     * Сервис диалога чекина, на который диспетчер передаёт ввод.
-     */
-    private CheckinFsmService checkinFsmService;
-    /**
-     * Сервис диалога stats, на который диспетчер передает ввод.
-     */
-    private StatsFsmService statsFsmService;
     /**
      * Фейковая команда
      */
@@ -49,21 +44,33 @@ class CommandDispatcherTest {
 
     /**
      * Инициализация окружения перед каждым тестом.
-     * Создаем хранилище с одной тестовой командой (/test), используя заглушку FakeCommand,
-     * и диспетчер, работающий с этим хранилищем.
+     * Создаем хранилище с тестовой командой (/test), командами /checkin и /stats,
+     * и диспетчер, работающий с этим хранилищем и само хранилище.
+     *
      */
     @BeforeEach
     void setup() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
         InMemoryMoodRepository repository = new InMemoryMoodRepository();
-        checkinFsmService = new CheckinFsmService(new InMemoryCheckinSessionStore(),
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
+        CheckinFsmService checkinFsmService = new CheckinFsmService(
                 repository,
-                clock);
-        statsFsmService = new StatsFsmService(repository, new MoodAnalyticsService(), clock);
-        registry = new CommandRegistry();
+                clock,
+                new CheckinKeyboardFactory()
+        );
+        StatsFsmService statsFsmService = new StatsFsmService(
+                repository,
+                new MoodAnalyticsService(),
+                clock
+        );
+        sessionCoordinator = new SessionCoordinator(sessionStore, checkinFsmService, statsFsmService);
+
+        CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");
         registry.register(fakeCommand);
-        dispatcher = new CommandDispatcher(registry, checkinFsmService, statsFsmService);
+        registry.register(new CheckinCommand(sessionCoordinator));
+        registry.register(new StatsCommand(sessionCoordinator));
+        dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
     /**
@@ -75,8 +82,8 @@ class CommandDispatcherTest {
     void testHandle_knownCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "/test");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("answer test", response.text());
+        Assertions.assertTrue(response.keyboard().isEmpty());
         Assertions.assertEquals(USER_ID, fakeCommand.getLastUserId());
         Assertions.assertEquals(1, fakeCommand.getCallCount());
     }
@@ -88,7 +95,6 @@ class CommandDispatcherTest {
     void testHandle_unknownCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "/unknown");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
         Assertions.assertNull(fakeCommand.getLastUserId());
         Assertions.assertEquals(0, fakeCommand.getCallCount());
@@ -102,7 +108,6 @@ class CommandDispatcherTest {
     void testHandle_blankCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("Сообщение не может быть пустым!", response.text());
         Assertions.assertNull(fakeCommand.getLastUserId());
         Assertions.assertEquals(0, fakeCommand.getCallCount());
@@ -123,13 +128,11 @@ class CommandDispatcherTest {
      */
     @Test
     void testHandle_textWithActiveSession_routesToCheckinFsm() {
-        registry.register(new CheckinCommand(checkinFsmService));
-
         dispatcher.handle(USER_ID, "/checkin");
         BotResponse response = dispatcher.handle(USER_ID, "7");
 
         Assertions.assertEquals("Выберите сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", response.text());
-        Assertions.assertTrue(checkinFsmService.hasActiveSession(USER_ID));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(USER_ID));
     }
 
     /**
@@ -148,13 +151,12 @@ class CommandDispatcherTest {
      */
     @Test
     void testHandle_textWithActiveStatsSession_routesToStatsFsm() {
-        registry.register(new StatsCommand(statsFsmService));
         dispatcher.handle(USER_ID, "/stats");
         BotResponse response = dispatcher.handle(USER_ID, "week");
         Assertions.assertEquals("Записей нет, используйте /checkin", response.text()
         );
         Assertions.assertTrue(response.keyboard().isEmpty());
-        Assertions.assertFalse(statsFsmService.hasActiveSession(USER_ID));
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
     }
 
     /**
@@ -162,7 +164,6 @@ class CommandDispatcherTest {
      */
     @Test
     void testHandle_statsSessionsAreIndependent() {
-        registry.register(new StatsCommand(statsFsmService));
         UUID anotherUserId = UUID.randomUUID();
 
         dispatcher.handle(USER_ID, "/stats");
@@ -170,7 +171,7 @@ class CommandDispatcherTest {
 
         dispatcher.handle(USER_ID, "week");
 
-        Assertions.assertFalse(statsFsmService.hasActiveSession(USER_ID));
-        Assertions.assertTrue(statsFsmService.hasActiveSession(anotherUserId));
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(anotherUserId));
     }
 }
