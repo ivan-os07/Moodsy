@@ -7,19 +7,16 @@ import ru.urfu.application.Keyboard;
 import ru.urfu.application.KeyboardButton;
 import ru.urfu.application.KeyboardRow;
 
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-
 /**
- * Создает inline-клавиатуры Telegram по универсальной клавиатуре
+ * Создает inline-клавиатуры Telegram в соответствии с текущим шагом в /checkin
  */
 public class TelegramKeyboardFactory {
     /**
      * Создает Telegram клавиатуру по универсальной
-     *
      * @param keyboard универсальная клавиатура
      * @return Telegram inline клавиатура
      */
@@ -27,9 +24,9 @@ public class TelegramKeyboardFactory {
         Objects.requireNonNull(keyboard, "keyboard не может быть null");
 
         List<InlineKeyboardRow> rows = new ArrayList<>();
-        for (KeyboardRow row : keyboard.rows()) {
+        for (KeyboardRow row : keyboard.rows()){
             List<InlineKeyboardButton> telegramButtons = new ArrayList<>();
-            for (KeyboardButton button : row.buttons()) {
+            for (KeyboardButton button : row.buttons()){
                 telegramButtons.add(InlineKeyboardButton.builder()
                         .text(button.label())
                         .callbackData(button.action())
@@ -43,7 +40,6 @@ public class TelegramKeyboardFactory {
     /**
      * Создает пустую inline клавиатуру Telegram
      * используется для удаления клавиатуры из сообщения
-     *
      * @return пустая inline клавиатура
      */
     public InlineKeyboardMarkup createEmptyKeyboard() {

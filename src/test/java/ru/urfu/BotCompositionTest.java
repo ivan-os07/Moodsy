@@ -12,14 +12,19 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Проверяет сборку приложения: регистрацию команд и их совместную работу
+ * через диспетчер без транспортного слоя.
+ */
 class BotCompositionTest {
     /**
      * Сообщение о неизвестной команде.
      */
-    private static final String UNKNOWN = "Неизвестная команда";
+    private final String UNKNOWN = "Неизвестная команда";
 
     /**
      * Зарегистрированные команды
+     * Static необходим для FieldSource (этот метод принимает только static)
      */
     private final static List<String> COMMANDS = List.of(
             "/start",
@@ -68,10 +73,10 @@ class BotCompositionTest {
     }
 
     /**
-     * CheckinCommand и диспетчер используют один сервис чекина
+     * CheckinCommand и диспетчер используют один координатор диалоговых сессий
      */
     @Test
-    void checkinCommandAndDispatcherShareFsm() {
+    void checkinCommandAndDispatcherShareSessionCoordinator() {
         UUID user = UUID.randomUUID();
         composition.getDispatcher().handle(user, "/checkin");
 

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import org.junit.jupiter.api.Assertions;
+import ru.urfu.application.BotResponse;
 
 import java.util.UUID;
 
@@ -48,7 +49,12 @@ class StartCommandTest {
      */
     @Test
     void testExecute_returnsWelcomeMessage() {
-        String result = command.execute(UUID.fromString("00000000-0000-0000-0000-000000000123"), new String[]{});
-        Assertions.assertEquals("Добро пожаловать!", result);
+        BotResponse result = command.execute(
+                UUID.fromString("00000000-0000-0000-0000-000000000123"),
+                new String[]{}
+        );
+
+        Assertions.assertEquals("Добро пожаловать!", result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
     }
 }

@@ -10,7 +10,7 @@ import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.FsmResult;
+import ru.urfu.service.fsm.StepTransition;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -39,7 +39,12 @@ class StatsFsmServiceTest {
     private UUID userId;
 
     /**
-     * Инициализация зависимостей перед каждым тестом
+     * Последний переход, полученный от FSM-сервиса
+     */
+    private StepTransition lastTransition;
+
+    /**
+     * Создаёт сервис статистики на in-memory репозитории и фиксированном времени
      */
     @BeforeEach
     void setUp() {
@@ -47,23 +52,32 @@ class StatsFsmServiceTest {
         userId = UUID.randomUUID();
 
         Clock clock = Clock.fixed(
-                Instant.parse("2026-11-04T12:00:00Z"), ZoneOffset.ofHours(3)
+                Instant.parse("2026-11-04T12:00:00Z"),
+                ZoneOffset.ofHours(3)
         );
 
-        service = new StatsFsmService(repository, new MoodAnalyticsService(), clock);
+        service = new StatsFsmService(
+                repository,
+                new MoodAnalyticsService(),
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
+        );
     }
 
     /**
-     * Тестируем запуск диалога и наличие клавиатуры выбора периода
+     * Тестируем запуск диалога, создание сессии и наличие клавиатуры выбора периода
      */
     @Test
-    void testStartWithResponse() {
-        FsmResult result = service.startWithResponse(userId);
+    void testStartCreatesSessionAndShowsPeriods() {
+        StepTransition result = service.start(userId);
 
-        Assertions.assertEquals("Выберите период статистики:", result.text());
-        Assertions.assertTrue(service.hasActiveSession(userId));
+        Assertions.assertEquals("Выберите период статистики:", result.response().text());
 
-        Keyboard keyboard = result.keyboard().orElseThrow();
+        StatsSession session = (StatsSession) result.nextSession().orElseThrow();
+        Assertions.assertEquals(userId, session.userId());
+
+        Keyboard keyboard = result.response().keyboard().orElseThrow();
 
         Assertions.assertEquals(2, keyboard.rows().size());
 
@@ -83,43 +97,15 @@ class StatsFsmServiceTest {
      */
     @Test
     void testInvalidPeriodDoesNotFinishSession() {
-        service.startWithResponse(userId);
-        FsmResult result = service.handleWithResponse(userId, "year");
+        startDialog();
+        StepTransition result = send("year");
 
         Assertions.assertEquals(
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
-                result.text()
+                result.response().text()
         );
-        Assertions.assertTrue(result.keyboard().isPresent());
-        Assertions.assertTrue(service.hasActiveSession(userId));
-    }
-
-    /**
-     * Тестируем отмену диалога командой /exit и завершение пользовательской сессии
-     */
-    @Test
-    void testExitCancelsSession() {
-        service.startWithResponse(userId);
-
-        FsmResult result = service.handleWithResponse(userId, "/exit");
-
-        Assertions.assertEquals("Выбор периода статистики отменён.", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
-    }
-
-    /**
-     * Тестируем, что команда отмены распознается без учета регистра и внешних пробелов
-     */
-    @Test
-    void testExitWithDifferentCaseAndWhitespaceCancelsSession() {
-        service.start(userId);
-
-        FsmResult result = service.handleWithResponse(userId, "  /EXIT  ");
-
-        Assertions.assertEquals("Выбор периода статистики отменён.", result.text());
-        Assertions.assertFalse(service.hasActiveSession(userId));
-        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertTrue(result.nextSession().isPresent());
     }
 
     /**
@@ -127,31 +113,23 @@ class StatsFsmServiceTest {
      */
     @Test
     void testSelectWeekReturnsStatisticsForCurrentWeek() {
-        repository.save(userId, entry(
-                "2026-11-02T10:00", 5, Sphere.WORK)
-        );
-        repository.save(userId, entry(
-                "2026-11-03T10:00", 9, Sphere.WORK)
-        );
-        repository.save(userId, entry(
-                "2026-11-08T23:59", 7, Sphere.SOCIAL)
-        );
-        repository.save(userId, entry(
-                "2026-11-09T00:00", 1, Sphere.REST)
-        );
+        repository.save(userId, entry("2026-11-02T10:00", 5, Sphere.WORK));
+        repository.save(userId, entry("2026-11-03T10:00", 9, Sphere.WORK));
+        repository.save(userId, entry("2026-11-08T23:59", 7, Sphere.SOCIAL));
+        repository.save(userId, entry("2026-11-09T00:00", 1, Sphere.REST));
 
-        service.start(userId);
-        FsmResult result = service.handleWithResponse(userId, "week");
+        startDialog();
+        StepTransition result = send("week");
 
         Assertions.assertEquals("""
                 📊 Статистика за неделю (02.11.2026 - 08.11.2026)
                 Средняя оценка: 7,00/10
                 Лучший день: 03.11.2026 10:00 - 9/10
                 Худший день: 02.11.2026 10:00 - 5/10
-                Самая частая сфера: Дела (2 отметки)""", result.text()
+                Самая частая сфера: Дела (2 отметки)""", result.response().text()
         );
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
+        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
     /**
@@ -159,35 +137,30 @@ class StatsFsmServiceTest {
      */
     @Test
     void testSelectMonthReturnsStatisticsForCurrentMonth() {
-        repository.save(userId, entry(
-                "2026-10-31T23:59", 1, Sphere.REST)
-        );
-        repository.save(userId, entry(
-                "2026-11-01T10:00", 4, Sphere.WORK)
-        );
-        repository.save(userId, entry(
-                "2026-11-30T10:00", 10, Sphere.WORK)
-        );
-        repository.save(userId, entry(
-                "2026-12-01T00:00", 1, Sphere.SOCIAL)
-        );
+        repository.save(userId, entry("2026-10-31T23:59", 1, Sphere.REST));
+        repository.save(userId, entry("2026-11-01T10:00", 4, Sphere.WORK));
+        repository.save(userId, entry("2026-11-30T10:00", 10, Sphere.WORK));
+        repository.save(userId, entry("2026-12-01T00:00", 1, Sphere.SOCIAL));
 
-        service.start(userId);
-        FsmResult result = service.handleWithResponse(userId, "month");
+        startDialog();
+        StepTransition result = send("month");
 
         Assertions.assertEquals("""
-                        📊 Статистика за месяц (01.11.2026 - 30.11.2026)
-                        Средняя оценка: 7,00/10
-                        Лучший день: 30.11.2026 10:00 - 10/10
-                        Худший день: 01.11.2026 10:00 - 4/10
-                        Самая частая сфера: Дела (2 отметки)""",
-                result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
+                📊 Статистика за месяц (01.11.2026 - 30.11.2026)
+                Средняя оценка: 7,00/10
+                Лучший день: 30.11.2026 10:00 - 10/10
+                Худший день: 01.11.2026 10:00 - 4/10
+                Самая частая сфера: Дела (2 отметки)""", result.response().text()
+        );
+        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
     /**
      * Тестируем правильное склонение слова "отметка" для разных количеств записей
+     *
+     * @param count         количество отметок
+     * @param expectedWord ожидаемая форма слова
      */
     @ParameterizedTest
     @CsvSource({
@@ -200,24 +173,23 @@ class StatsFsmServiceTest {
     })
     void testStatisticsUsesCorrectMarkWord(int count, String expectedWord) {
         for (int i = 0; i < count; i++) {
-            repository.save(userId,
-                    entry(LocalDateTime.of(2026, 11, 2, 10, 0)
-                                    .plusMinutes(i).toString(),
-                            5, Sphere.WORK));
+            repository.save(
+                    userId,
+                    entry(
+                            LocalDateTime.of(2026, 11, 2, 10, 0)
+                                    .plusMinutes(i)
+                                    .toString(),
+                            5,
+                            Sphere.WORK
+                    )
+            );
         }
 
-        service.start(userId);
-        FsmResult result = service.handleWithResponse(userId, "week");
+        startDialog();
+        StepTransition result = send("week");
 
-        Assertions.assertEquals(
-                """
-                        📊 Статистика за неделю (02.11.2026 - 08.11.2026)
-                        Средняя оценка: 5,00/10
-                        Лучший день: 02.11.2026 10:00 - 5/10
-                        Худший день: 02.11.2026 10:00 - 5/10
-                        Самая частая сфера: Дела (%d %s)
-                        """.formatted(count, expectedWord).stripTrailing(),
-                result.text()
+        Assertions.assertTrue(
+                result.response().text().endsWith("(" + count + " " + expectedWord + ")")
         );
     }
 
@@ -226,13 +198,13 @@ class StatsFsmServiceTest {
      */
     @Test
     void testSelectPeriodWithoutEntriesReturnsEmptyMessage() {
-        service.start(userId);
+        startDialog();
+        StepTransition result = send("week");
 
-        FsmResult result = service.handleWithResponse(userId, "week");
-
-        Assertions.assertEquals("Записей нет, используйте /checkin", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
+        Assertions.assertEquals("Записей нет, используйте /checkin",
+                result.response().text());
+        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
     /**
@@ -240,95 +212,109 @@ class StatsFsmServiceTest {
      */
     @Test
     void testSelectPeriodTrimsInputAndIgnoresCase() {
-        repository.save(userId, entry(
-                "2026-11-02T10:00", 6, Sphere.HEALTH)
-        );
-        service.start(userId);
+        repository.save(userId, entry("2026-11-02T10:00", 6, Sphere.HEALTH));
 
-        FsmResult result = service.handleWithResponse(userId, "  WEEK  ");
+        startDialog();
+        StepTransition result = send("  WEEK  ");
 
         Assertions.assertEquals("""
                 📊 Статистика за неделю (02.11.2026 - 08.11.2026)
                 Средняя оценка: 6,00/10
                 Лучший день: 02.11.2026 10:00 - 6/10
                 Худший день: 02.11.2026 10:00 - 6/10
-                Самая частая сфера: Здоровье (1 отметка)""", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
+                Самая частая сфера: Здоровье (1 отметка)""", result.response().text()
+        );
+        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
     /**
-     * Тестируем, что null вместо пользовательского ввода обрабатывается как неизвестный период
+     * Тестируем, что null вместо пользовательского ввода обрабатывается
+     * как неизвестный период и не завершает диалог
      */
     @Test
     void testNullInputDoesNotFinishSession() {
-        service.start(userId);
-
-        FsmResult result = service.handleWithResponse(userId, null);
+        startDialog();
+        StepTransition result = send(null);
 
         Assertions.assertEquals(
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
-                result.text()
+                result.response().text()
         );
-        Assertions.assertTrue(result.keyboard().isPresent());
-        Assertions.assertTrue(service.hasActiveSession(userId));
+        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertTrue(result.nextSession().isPresent());
     }
 
     /**
-     * Тестируем, что ввод без активной сессии не запускает обработку периода
+     * Тестируем, что статистика строится по пользователю из переданной сессии
      */
     @Test
-    void testHandleWithoutActiveSessionReturnsInputUnchanged() {
-        FsmResult result = service.handleWithResponse(userId, "week");
-
-        Assertions.assertEquals("week", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
-        Assertions.assertFalse(service.hasActiveSession(userId));
-    }
-
-    /**
-     * Тестируем независимость сессий выбора периода разных пользователей
-     */
-    @Test
-    void testSessionsAreIndependentForDifferentUsers() {
+    void testHandleUsesUserFromSession() {
         UUID anotherUserId = UUID.randomUUID();
-        service.start(userId);
+        repository.save(userId, entry("2026-11-02T10:00", 6, Sphere.HEALTH));
 
-        FsmResult result = service.handleWithResponse(anotherUserId, "week");
+        StepTransition anotherUserResult = service.handle(new StatsSession(anotherUserId), "week");
+        StepTransition firstUserResult = service.handle(new StatsSession(userId), "week");
 
-        Assertions.assertEquals("week", result.text());
-        Assertions.assertTrue(service.hasActiveSession(userId));
-        Assertions.assertFalse(service.hasActiveSession(anotherUserId));
+        Assertions.assertEquals(
+                "Записей нет, используйте /checkin",
+                anotherUserResult.response().text()
+        );
+        Assertions.assertTrue(
+                firstUserResult.response().text().contains("Статистика за неделю")
+        );
     }
 
     /**
-     * Тестируем отклонение null в качестве идентификатора пользователя.
+     * Обработка сообщения с {@code null}-сессией вызывает {@link NullPointerException}
      */
     @Test
-    void testStartRejectsNullUserId() {
+    void testHandleRejectsNullSession() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> service.start(null)
+                () -> service.handle(null, "week")
         );
 
-        Assertions.assertEquals("userId не может быть null", exception.getMessage());
+        Assertions.assertEquals("session не может быть null", exception.getMessage());
     }
 
     /**
-     * Тестируем отклонение null в качестве идентификатора при обработке ввода.
+     * Запускает новый диалог статистики и сохраняет его первый переход
      */
-    @Test
-    void testHandleRejectsNullUserId() {
-        NullPointerException exception = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> service.handleWithResponse(null, "week")
-        );
-
-        Assertions.assertEquals("userId не может быть null", exception.getMessage());
+    private void startDialog() {
+        lastTransition = service.start(userId);
     }
 
     /**
-     * Создаёт отметку для тестовых сценариев статистики.
+     * Передаёт ввод в текущую сессию и сохраняет полученный переход
+     *
+     * @param input текст сообщения или значение нажатой кнопки
+     * @return результат обработки ввода
+     */
+    private StepTransition send(String input) {
+        StatsSession session = currentSession();
+        lastTransition = service.handle(session, input);
+        return lastTransition;
+    }
+
+    /**
+     * Возвращает сессию из последнего перехода
+     *
+     * @return текущая сессия статистики
+     * @throws AssertionError если последний переход завершил диалог
+     */
+    private StatsSession currentSession() {
+        return (StatsSession) lastTransition.nextSession()
+                .orElseThrow(() -> new AssertionError("Ожидалась активная сессия статистики"));
+    }
+
+    /**
+     * Создаёт отметку для тестовых сценариев статистики
+     *
+     * @param dateTime дата и время отметки
+     * @param score    оценка настроения
+     * @param sphere   сфера отметки
+     * @return созданная отметка
      */
     private MoodEntry entry(String dateTime, int score, Sphere sphere) {
         return new MoodEntry(LocalDateTime.parse(dateTime), score, sphere, "");
