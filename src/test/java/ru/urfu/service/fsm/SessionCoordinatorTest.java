@@ -10,7 +10,9 @@ import ru.urfu.service.fsm.checkin.CheckinFsmService;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.checkin.CheckinStep;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
 
 import java.time.Clock;
@@ -72,7 +74,9 @@ class SessionCoordinatorTest {
         statsFsmService = new StatsFsmService(
                 moodRepository,
                 new MoodAnalyticsService(),
-                clock
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
         );
         coordinator = new SessionCoordinator(
                 sessionStore,
