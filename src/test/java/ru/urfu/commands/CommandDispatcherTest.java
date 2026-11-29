@@ -33,11 +33,6 @@ class CommandDispatcherTest {
     private CommandDispatcher dispatcher;
 
     /**
-     * Хранилище команд, из которого диспетчер берёт команду по ключу.
-     */
-    private CommandRegistry registry;
-
-    /**
      * Координатор диалоговых сессий, на который диспетчер передаёт ввод.
      */
     private SessionCoordinator sessionCoordinator;
@@ -50,7 +45,8 @@ class CommandDispatcherTest {
     /**
      * Инициализация окружения перед каждым тестом.
      * Создаем хранилище с тестовой командой (/test), командами /checkin и /stats,
-     * и диспетчер, работающий с этим хранилищем.
+     * и диспетчер, работающий с этим хранилищем и само хранилище.
+     *
      */
     @BeforeEach
     void setup() {
@@ -68,7 +64,8 @@ class CommandDispatcherTest {
                 clock
         );
         sessionCoordinator = new SessionCoordinator(sessionStore, checkinFsmService, statsFsmService);
-        registry = new CommandRegistry();
+
+        CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");
         registry.register(fakeCommand);
         registry.register(new CheckinCommand(sessionCoordinator));
