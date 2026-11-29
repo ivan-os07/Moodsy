@@ -3,12 +3,20 @@ package ru.urfu.commands;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.urfu.application.BotResponse;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
 
-
-import java.time.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 
 /**
@@ -16,22 +24,64 @@ import java.util.UUID;
  * на фиксированном времени
  */
 public class StatsCommandTest {
-    private StatsCommand command;
-    private StatsFsmService statsFsmService;
-    private UUID userId;
-    Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneId.of("Europe/Moscow"));
 
+    /**
+     * Тестируемая команда.
+     */
+    private StatsCommand command;
+
+    /**
+     * Координатор диалоговых сессий.
+     */
+    private SessionCoordinator sessionCoordinator;
+
+    /**
+     * Идентификатор тестового пользователя.
+     */
+    private UUID userId;
+
+    /**
+     * Создаёт команду /stats с реальным координатором на in-memory зависимостях.
+     */
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
-        statsFsmService = new StatsFsmService(new InMemoryMoodRepository(),
-                new MoodAnalyticsService(), clock);
-        command = new StatsCommand(statsFsmService);
+        Clock clock = Clock.fixed(
+                Instant.parse("2026-11-02T12:00:00Z"),
+                ZoneId.of("Europe/Moscow")
+        );
+        InMemoryMoodRepository moodRepository = new InMemoryMoodRepository();
+        StatsFsmService statsFsmService = new StatsFsmService(
+                moodRepository,
+                new MoodAnalyticsService(),
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
+        );
+        CheckinFsmService checkinFsmService = new CheckinFsmService(
+                moodRepository,
+                clock,
+                new CheckinKeyboardFactory()
+        );
+        sessionCoordinator = new SessionCoordinator(
+                new InMemorySessionStore(),
+                checkinFsmService,
+                statsFsmService
+        );
+        command = new StatsCommand(sessionCoordinator);
     }
+
+    /**
+     * Проверяет ключ команды.
+     */
     @Test
     void testGetCommandKey() {
         Assertions.assertEquals("/stats", command.getCommandKey());
     }
+
+    /**
+     * Проверяет описание команды.
+     */
     @Test
     void testGetDescription() {
         Assertions.assertEquals(
@@ -39,80 +89,107 @@ public class StatsCommandTest {
                 command.getDescription()
         );
     }
+
+    /**
+     * Проверяет, что команда без аргументов запускает диалог статистики.
+     */
     @Test
-    void testExecuteStartsSession(){
-        String result = command.execute(userId, new String[0]);
+    void testExecuteStartsSession() {
+        BotResponse result = command.execute(userId, new String[0]);
+
         Assertions.assertEquals(
                 "Выберите период статистики:",
-                result
+                result.text()
         );
-        Assertions.assertTrue(statsFsmService.hasActiveSession(userId));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
 
+    /**
+     * Проверяет, что {@code null} вместо аргументов запускает диалог статистики.
+     */
     @Test
-    void testExecuteWithNullArguments(){
-        String result = command.execute(userId, null);
+    void testExecuteWithNullArguments() {
+        BotResponse result = command.execute(userId, null);
+
         Assertions.assertEquals(
                 "Выберите период статистики:",
-                result
+                result.text()
         );
-        Assertions.assertTrue(statsFsmService.hasActiveSession(userId));
-
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
+
+    /**
+     * Проверяет, что вызов с аргументами возвращает ошибку и не создаёт сессию.
+     */
     @Test
-    void testExecuteRejectArguments(){
+    void testExecuteRejectArguments() {
         String expected = "❌ Команда /stats вызывается без параметров";
+
         Assertions.assertEquals(
                 expected,
-                command.execute(userId, new String[]{"week"})
-
+                command.execute(userId, new String[]{"week"}).text()
         );
         Assertions.assertEquals(
                 expected,
-                command.execute(userId, new String[]{"month"})
-
+                command.execute(userId, new String[]{"month"}).text()
         );
-        Assertions.assertFalse(statsFsmService.hasActiveSession(userId));
-
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
-    @Test
-    void testExecuteWithResponseStartsSession(){
-        BotResponse response = command.executeWithResponse(userId, new String[0]);
 
-        Assertions.assertEquals(userId, response.userId());
+    /**
+     * Проверяет, что запуск диалога возвращает клавиатуру выбора периода.
+     */
+    @Test
+    void testExecuteWithResponseStartsSession() {
+        BotResponse response = command.execute(userId, new String[0]);
+
         Assertions.assertEquals(
                 "Выберите период статистики:",
                 response.text()
         );
         Assertions.assertTrue(response.keyboard().isPresent());
-        Assertions.assertTrue(statsFsmService.hasActiveSession(userId));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
+
+    /**
+     * Проверяет, что вызов с аргументом возвращает ошибку без клавиатуры
+     * и не создаёт сессию.
+     */
     @Test
-    void testExecuteWithResponseRejectArguments(){
-        BotResponse response = command.executeWithResponse(userId, new String[]{"month"});
-        Assertions.assertEquals(userId, response.userId());
+    void testExecuteWithResponseRejectArguments() {
+        BotResponse response = command.execute(userId, new String[]{"month"});
+
         Assertions.assertEquals(
                 "❌ Команда /stats вызывается без параметров",
                 response.text()
         );
         Assertions.assertTrue(response.keyboard().isEmpty());
-        Assertions.assertFalse(statsFsmService.hasActiveSession(userId));
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
+
+    /**
+     * Проверяет, что вызов с несколькими аргументами возвращает ошибку
+     * и не создаёт сессию.
+     */
     @Test
-    void testExecuteWithResponseRejectMultiplyArguments(){
-        BotResponse response = command.executeWithResponse(userId, new String[]{"week", "month"});
+    void testExecuteWithResponseRejectMultiplyArguments() {
+        BotResponse response = command.execute(userId, new String[]{"week", "month"});
+
         Assertions.assertEquals(
                 "❌ Команда /stats вызывается без параметров",
                 response.text()
         );
-        Assertions.assertFalse(statsFsmService.hasActiveSession(userId));
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
+
+    /**
+     * Проверяет, что повторный запуск команды оставляет диалог активным.
+     */
     @Test
-    void testRepeatedExecute(){
-        command.executeWithResponse(userId, new String[0]);
-        command.executeWithResponse(userId, new String[0]);
+    void testRepeatedExecute() {
+        command.execute(userId, new String[0]);
+        command.execute(userId, new String[0]);
 
-        Assertions.assertTrue(statsFsmService.hasActiveSession(userId));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
-
 }

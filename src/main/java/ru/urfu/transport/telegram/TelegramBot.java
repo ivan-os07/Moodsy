@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
-import ru.urfu.commands.BotResponse;
+import ru.urfu.application.BotResponse;
 import ru.urfu.commands.CommandDispatcher;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;

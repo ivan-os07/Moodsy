@@ -3,13 +3,18 @@ package ru.urfu.functional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.urfu.application.BotResponse;
 import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.checkin.CheckinFsmService;
-import ru.urfu.service.fsm.checkin.InMemoryCheckinSessionStore;
+import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -44,22 +49,32 @@ class CheckinFlowFunctionalTest {
      */
     @BeforeEach
     void setUp() {
-        InMemoryCheckinSessionStore sessionStore = new InMemoryCheckinSessionStore();
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
-        CheckinFsmService checkinFsmService = new CheckinFsmService(sessionStore,
+        Clock clock = Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC);
+        CheckinFsmService checkinFsmService = new CheckinFsmService(
                 moodRepository,
-                Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC)
+                clock,
+                new CheckinKeyboardFactory()
         );
-        StatsFsmService statsFsmService = new StatsFsmService(moodRepository,
+        StatsFsmService statsFsmService = new StatsFsmService(
+                moodRepository,
                 new MoodAnalyticsService(),
-                Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC)
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
+        );
+        SessionCoordinator sessionCoordinator = new SessionCoordinator(
+                sessionStore,
+                checkinFsmService,
+                statsFsmService
         );
         // Регистрируем команды в хранилище, как это делает Main
         CommandRegistry registry = new CommandRegistry();
-        registry.register(new CheckinCommand(checkinFsmService));
+        registry.register(new CheckinCommand(sessionCoordinator));
         registry.register(new HistoryCommand(moodRepository));
-        registry.register(new StatsCommand(statsFsmService));
-        dispatcher = new CommandDispatcher(registry, checkinFsmService, statsFsmService);
+        registry.register(new StatsCommand(sessionCoordinator));
+        dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
     /**
@@ -174,7 +189,7 @@ class CheckinFlowFunctionalTest {
         // ответы совпадают с диалогом
         Assertions.assertEquals("Введите оценку от 1 до 10", first.text());
         Assertions.assertEquals("Выберите сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", score.text());
-        Assertions.assertEquals("Сессия завершена без сохранения отметки", exit.text());
+        Assertions.assertEquals("Диалог отменён.", exit.text());
 
         // запись не появилась в репозитории
         Assertions.assertTrue(moodRepository.findLast(userId, 1).isEmpty());

@@ -7,12 +7,20 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionStore;
 import ru.urfu.service.fsm.checkin.CheckinFsmService;
-import ru.urfu.service.fsm.checkin.CheckinSessionStore;
-import ru.urfu.service.fsm.checkin.InMemoryCheckinSessionStore;
+import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.checkin.CheckinSession;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.stats.StatsSession;
 
 import java.time.Clock;
+import java.time.ZoneOffset;
 import java.util.Objects;
 
 /**
@@ -21,11 +29,6 @@ import java.util.Objects;
  * создавать в тестах.
  */
 public class BotComposition {
-
-    /**
-     * Хранилище команд.
-     */
-    private final CommandRegistry registry;
 
     /**
      * Диспетчер, который маршрутизирует сообщения по командам.
@@ -40,43 +43,69 @@ public class BotComposition {
     /**
      * Собирает все компоненты приложения.
      *
-     * @param clock часы для сервиса чекина
+     * @param clock источник времени
+     * @throws NullPointerException если {@code clock} равен {@code null}
      */
     public BotComposition(Clock clock) {
-        Objects.requireNonNull(clock, "clock не может быть null");
+        Clock moscowClock = Objects.requireNonNull(clock, "clock не может быть null")
+                .withZone(ZoneOffset.ofHours(3));
 
-        // Данные
+        // Данные и сервисы
         MoodRepository moodRepository = new InMemoryMoodRepository();
         UserRepository userRepository = new InMemoryUserRepository();
         this.userService = new UserService(userRepository);
-        MoodAnalyticsService analyticsService = new MoodAnalyticsService();
+        SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
-        // Диалог чекина: один экземпляр на команду и диспетчер
-        CheckinSessionStore sessionStore = new InMemoryCheckinSessionStore();
-        CheckinFsmService checkinFsmService = new CheckinFsmService(sessionStore, moodRepository, clock);
-        StatsFsmService statsFsmService = new StatsFsmService(moodRepository, analyticsService, clock);
         // Команды
-        this.registry = new CommandRegistry();
+        CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
         registry.register(new HelpCommand(registry));
-        registry.register(new CheckinCommand(checkinFsmService));
-        registry.register(new StatsCommand(statsFsmService));
+        registry.register(new CheckinCommand(sessionCoordinator));
+        registry.register(new StatsCommand(sessionCoordinator));
         registry.register(new HistoryCommand(moodRepository));
 
-        this.dispatcher = new CommandDispatcher(registry, checkinFsmService, statsFsmService );
+        // Диспетчер
+        this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
     /**
-     * Для получения регистратора команд.
-     * Нужен для тестов.
-     * @return регистратор команд
+     * Создаёт координатор диалоговых сессий с общим хранилищем
+     * и сервисами сценариев.
+     *
+     * @param moodRepository репозиторий записей настроения
+     * @param moscowClock    источник времени в московском часовом поясе
+     * @return координатор диалоговых сессий
      */
-    CommandRegistry getRegistry() {
-        return registry;
+    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
+        MoodAnalyticsService analyticsService = new MoodAnalyticsService();
+
+        // FSM: единое хранилище, сценарии и координатор
+        SessionStore sessionStore = new InMemorySessionStore();
+        CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
+
+        FsmService<CheckinSession> checkinFsm = new CheckinFsmService(
+                moodRepository,
+                moscowClock,
+                checkinKeyboardFactory
+        );
+        FsmService<StatsSession> statsFsm = new StatsFsmService(
+                moodRepository,
+                analyticsService,
+                moscowClock,
+                new StatsFormatter(),
+                new StatsKeyboard()
+        );
+        return new SessionCoordinator(
+                sessionStore,
+                checkinFsm,
+                statsFsm
+        );
     }
 
+
     /**
-     * Для получения диспетчера
+     * Возвращает диспетчер входящих сообщений.
+     *
      * @return диспетчер
      */
     public CommandDispatcher getDispatcher() {
@@ -84,8 +113,9 @@ public class BotComposition {
     }
 
     /**
-     * Для получения сервиса пользователей
-     * @return сервиса пользователей
+     * Возвращает сервис пользователей.
+     *
+     * @return сервис пользователей
      */
     public UserService getUserService() {
         return userService;
