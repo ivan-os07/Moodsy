@@ -3,15 +3,8 @@ package ru.urfu.commands;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
-import ru.urfu.service.fsm.checkin.InMemoryCheckinSessionStore;
+import ru.urfu.application.BotResponse;
 
-import org.junit.jupiter.api.Assertions;
-
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.UUID;
 
 /**
@@ -68,14 +61,15 @@ class HelpCommandTest {
         registry.register(new FakeCommand("/cmd1", "cmd1 description", "ans1"));
         registry.register(new FakeCommand("/cmd2", "cmd2 description", "ans2"));
 
-        String result = command.execute(USER_ID, new String[]{});
+        BotResponse result = command.execute(USER_ID, new String[]{});
 
         String expected = """
                 Привет! Я бот Moodsy
                 /cmd1 - cmd1 description
                 /cmd2 - cmd2 description
                 """;
-        Assertions.assertEquals(expected, result);
+        Assertions.assertEquals(expected, result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
     }
 
     /**
@@ -85,13 +79,14 @@ class HelpCommandTest {
     void testGetIncludesItselfWhenRegistered() {
         registry.register(command);
 
-        String result = command.execute(USER_ID, new String[]{});
+        BotResponse result = command.execute(USER_ID, new String[]{});
 
         String expected = """
                 Привет! Я бот Moodsy
                 /help - Получить помощь и список команд
                 """;
-        Assertions.assertEquals(expected, result);
+        Assertions.assertEquals(expected, result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
     }
 
     /**
@@ -99,8 +94,9 @@ class HelpCommandTest {
      */
     @Test
     void testGetEmptyRegistry_returnsOnlyGreeting() {
-        String result = command.execute(USER_ID, new String[]{});
+        BotResponse result = command.execute(USER_ID, new String[]{});
 
-        Assertions.assertEquals("Привет! Я бот Moodsy\n", result);
+        Assertions.assertEquals("Привет! Я бот Moodsy\n", result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
     }
 }
