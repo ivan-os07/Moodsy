@@ -14,12 +14,6 @@ import java.util.UUID;
 public class CheckinCommand implements BotCommand {
 
     /**
-     * Сообщение о недопустимом вызове команды с параметрами.
-     */
-    private static final String ARGS_ERROR =
-            "❌ Команда /checkin вызывается без параметров.";
-
-    /**
      * Координатор диалоговых сессий.
      */
     private final SessionCoordinator sessionCoordinator;
@@ -48,7 +42,7 @@ public class CheckinCommand implements BotCommand {
     @Override
     public BotResponse execute(UUID userId, String[] args) {
         if (args != null && args.length > 0) {
-            return new BotResponse(ARGS_ERROR);
+            return new BotResponse("❌ Команда /checkin вызывается без параметров.");
         }
         return sessionCoordinator.start(userId, DialogType.CHECKIN);
     }

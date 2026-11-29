@@ -14,12 +14,12 @@ public class VerifyFsmService  {}
 //    /**
 //     * Сообщение с предложением ввести код
 //     */
-//    private static final String CODE_WAIT = "Для привязки новой платформы введите код";
+//    private final String CODE_WAIT = "Для привязки новой платформы введите код";
 //
 //    /**
 //     * Сообщение об ошибке - невалидный ключ
 //     */
-//    private static final String CODE_ERROR = "❌ Ошибка неверный код";
+//    private final String CODE_ERROR = "❌ Ошибка неверный код";
 //
 //
 //    @Override

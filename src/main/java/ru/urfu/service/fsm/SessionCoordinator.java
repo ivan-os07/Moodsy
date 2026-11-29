@@ -19,17 +19,17 @@ public class SessionCoordinator {
     /**
      * Команда /exit
      */
-    private static final String CMD_EXIT = "/exit";
+    private final String CMD_EXIT = "/exit";
 
     /**
      * Текст отсутствия активного диалога
      */
-    private static final String NO_SESSION = "Активного диалога нет.";
+    private final String NO_SESSION = "Активного диалога нет.";
 
     /**
      * Текст отмены диалога
      */
-    private static final String CANCELLED = "Диалог отменён.";
+    private final String CANCELLED = "Диалог отменён.";
 
     /**
      * Хранилище открытых сессий диалогов.

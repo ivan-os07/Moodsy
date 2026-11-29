@@ -13,7 +13,7 @@ public class TelegramConfig {
      * ENV_BOT_TOKEN - константное название поля в env
      * botToken - токен телеграм бота
      */
-    private static final String ENV_BOT_TOKEN = "BOT_TOKEN";
+    private final String ENV_BOT_TOKEN = "BOT_TOKEN";
 
     /**
      * Токен для доступа к Telegram API.
