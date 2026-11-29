@@ -1,61 +1,49 @@
 package ru.urfu.commands;
 
-import ru.urfu.repository.MoodRepository;
-import ru.urfu.model.MoodEntry;
+import ru.urfu.application.BotResponse;
+import ru.urfu.service.fsm.DialogType;
+import ru.urfu.service.fsm.SessionCoordinator;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.UUID;
 
 /**
- * Команда для записи оценки настроения пользователя
+ * Команда начала пошаговой отметки настроения.
+ * Сама запись не сохраняет: запускает диалог в сервисе чекина.
  */
 public class CheckinCommand implements BotCommand {
-    /**
-     * Репозиторий для хранения записей настроения
-     */
-    private final MoodRepository moodRepository;
-    private final Clock clock;
 
     /**
-     * Инициализация команды /checkin
-     * @param moodRepository репозиторий для хранения записей настроения
-     * @param clock источник текущего времени
+     * Координатор диалоговых сессий.
      */
-    public CheckinCommand(MoodRepository moodRepository, Clock clock) {
-        this.moodRepository = moodRepository;
-        this.clock = clock;
+    private final SessionCoordinator sessionCoordinator;
+
+    /**
+     * Создаёт команду /checkin.
+     *
+     * @param sessionCoordinator координатор диалоговых сессий
+     * @throws NullPointerException если {@code sessionCoordinator} равен {@code null}
+     */
+    public CheckinCommand(SessionCoordinator sessionCoordinator) {
+        this.sessionCoordinator = Objects.requireNonNull(
+                sessionCoordinator, "sessionCoordinator не может быть null");
     }
 
     @Override
     public String getCommandKey() {
         return "/checkin";
-
     }
 
     @Override
     public String getDescription() {
-        return "Ежедневная отметка настроения";
+        return "Пошаговая отметка настроения";
     }
 
     @Override
-    public String execute(String userId, String[] args) {
-        if (args == null || args.length != 1) {
-            return ("Использование команды /checkin: \n" +
-                    "/checkin <n> - n число от 1 до 10");
+    public BotResponse execute(UUID userId, String[] args) {
+        if (args != null && args.length > 0) {
+            return new BotResponse("❌ Команда /checkin вызывается без параметров.");
         }
-        int score;
-        try {
-            score = Integer.parseInt(args[0]);
-        } catch (NumberFormatException exception) {
-            return ("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.");
-        }
-        if (score < 1 || score > 10) {
-            return ("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.");
-        }
-
-        LocalDateTime createdAt = LocalDateTime.now(clock);
-        MoodEntry entry = new MoodEntry(createdAt, score);
-        moodRepository.save(userId, entry);
-        return ("✅ Настроение " + score+ " успешно сохранено!");
+        return sessionCoordinator.start(userId, DialogType.CHECKIN);
     }
 }

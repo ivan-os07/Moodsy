@@ -13,7 +13,7 @@ public class TelegramConfig {
      * ENV_BOT_TOKEN - константное название поля в env
      * botToken - токен телеграм бота
      */
-    private static final String ENV_BOT_TOKEN = "BOT_TOKEN";
+    private final String ENV_BOT_TOKEN = "BOT_TOKEN";
 
     /**
      * Токен для доступа к Telegram API.
@@ -39,7 +39,8 @@ public class TelegramConfig {
         String token = envProvider.apply(ENV_BOT_TOKEN);
 
         if (token == null || token.isBlank()) {
-            throw new IllegalStateException("Ошибка: переменная окружения " + ENV_BOT_TOKEN + " не задана!");
+            throw new IllegalStateException("Ошибка: переменная окружения "
+                    + ENV_BOT_TOKEN + " не задана!");
         }
         this.botToken = token;
     }

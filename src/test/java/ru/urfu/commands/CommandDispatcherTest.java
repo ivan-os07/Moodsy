@@ -3,6 +3,21 @@ package ru.urfu.commands;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ru.urfu.application.BotResponse;
+import ru.urfu.repository.InMemoryMoodRepository;
+import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.checkin.CheckinHandler;
+import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsFormatter;
+import ru.urfu.service.fsm.stats.StatsHandler;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
 
 /**
  * Тестируем работу диспетчера команд.
@@ -10,9 +25,19 @@ import org.junit.jupiter.api.Test;
 class CommandDispatcherTest {
 
     /**
+     * Идентификатор пользователя, от имени которого вызываются команды.
+     */
+    private final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
+
+    /**
      * Диспетчер
      */
     private CommandDispatcher dispatcher;
+
+    /**
+     * Координатор диалоговых сессий, на который диспетчер передаёт ввод.
+     */
+    private SessionCoordinator sessionCoordinator;
 
     /**
      * Фейковая команда
@@ -20,21 +45,36 @@ class CommandDispatcherTest {
     private FakeCommand fakeCommand;
 
     /**
-     * Идентификатор пользователя
-     */
-    private static final String USER_ID = "tg:123";
-
-    /**
      * Инициализация окружения перед каждым тестом.
-     * Создаем хранилище с одной тестовой командой (/test), используя заглушку FakeCommand,
-     * и диспетчер, работающий с этим хранилищем.
+     * Создаем хранилище с тестовой командой (/test), командами /checkin и /stats,
+     * и диспетчер, работающий с этим хранилищем и само хранилище.
+     *
      */
     @BeforeEach
     void setup() {
+        Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
+        InMemoryMoodRepository repository = new InMemoryMoodRepository();
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
+        CheckinHandler checkinHandler = new CheckinHandler(
+                repository,
+                clock,
+                new CheckinKeyboardFactory()
+        );
+        StatsHandler statsHandler = new StatsHandler(
+                repository,
+                new MoodAnalyticsService(),
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
+        );
+        sessionCoordinator = new SessionCoordinator(sessionStore, checkinHandler, statsHandler);
+
         CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");
         registry.register(fakeCommand);
-        dispatcher = new CommandDispatcher(registry);
+        registry.register(new CheckinCommand(sessionCoordinator));
+        registry.register(new StatsCommand(sessionCoordinator));
+        dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
     /**
@@ -43,11 +83,11 @@ class CommandDispatcherTest {
      * проверяем количество вызовов и id пользователя
      */
     @Test
-    void handle_knownCommandTest() {
+    void testHandle_knownCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "/test");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("answer test", response.text());
+        Assertions.assertTrue(response.keyboard().isEmpty());
         Assertions.assertEquals(USER_ID, fakeCommand.getLastUserId());
         Assertions.assertEquals(1, fakeCommand.getCallCount());
     }
@@ -56,10 +96,9 @@ class CommandDispatcherTest {
      * Тестирование обработки неизвестной(незарегистрированной) команды.
      */
     @Test
-    void handle_unknownCommandTest() {
+    void testHandle_unknownCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "/unknown");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
         Assertions.assertNull(fakeCommand.getLastUserId());
         Assertions.assertEquals(0, fakeCommand.getCallCount());
@@ -70,10 +109,9 @@ class CommandDispatcherTest {
      * Тестирование обработки ошибки при регистрации пустой команды
      */
     @Test
-    void handle_blankCommandTest() {
+    void testHandle_blankCommand() {
         BotResponse response = dispatcher.handle(USER_ID, "");
 
-        Assertions.assertEquals(USER_ID, response.userId());
         Assertions.assertEquals("Сообщение не может быть пустым!", response.text());
         Assertions.assertNull(fakeCommand.getLastUserId());
         Assertions.assertEquals(0, fakeCommand.getCallCount());
@@ -84,8 +122,60 @@ class CommandDispatcherTest {
      * Тестирование обработки команды с несколькими аргументами
      */
     @Test
-    void handle_commandWithArgumentsTest() {
+    void testHandle_commandWithArguments() {
         dispatcher.handle(USER_ID, "/test arg1 arg2 arg3");
         Assertions.assertArrayEquals(new String[]{"arg1", "arg2", "arg3"}, fakeCommand.getLastArgs());
+    }
+
+    /**
+     * Проверяет, что при открытой сессии обычный текст передаётся в FSM чекина.
+     */
+    @Test
+    void testHandle_textWithActiveSession_routesToCheckinFsm() {
+        dispatcher.handle(USER_ID, "/checkin");
+        BotResponse response = dispatcher.handle(USER_ID, "7");
+
+        Assertions.assertEquals("Выберите сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", response.text());
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(USER_ID));
+    }
+
+    /**
+     * Проверяет, что без открытой сессии обычный текст считается неизвестной командой.
+     */
+    @Test
+    void testHandle_plainTextWithoutSession_returnsUnknownCommand() {
+        BotResponse response = dispatcher.handle(USER_ID, "7");
+
+        Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
+    }
+
+    /**
+     * Тестируем, что при открытой сессии (для статистики)
+     * обычный текст передается в FSM stats
+     */
+    @Test
+    void testHandle_textWithActiveStatsSession_routesToStatsFsm() {
+        dispatcher.handle(USER_ID, "/stats");
+        BotResponse response = dispatcher.handle(USER_ID, "week");
+        Assertions.assertEquals("Записей нет, используйте /checkin", response.text()
+        );
+        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+    }
+
+    /**
+     * Тестируем независимость сессий статистики разных пользователей
+     */
+    @Test
+    void testHandle_statsSessionsAreIndependent() {
+        UUID anotherUserId = UUID.randomUUID();
+
+        dispatcher.handle(USER_ID, "/stats");
+        dispatcher.handle(anotherUserId, "/stats");
+
+        dispatcher.handle(USER_ID, "week");
+
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+        Assertions.assertTrue(sessionCoordinator.hasActiveSession(anotherUserId));
     }
 }
