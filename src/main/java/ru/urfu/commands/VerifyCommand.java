@@ -10,7 +10,7 @@ import java.util.UUID;
 /**
  * Команда /verify: запускает диалог привязки новой платформы по одноразовому коду.
  */
-public class VerifyCommand implements BotCommand {
+/*public class VerifyCommand implements BotCommand {
 
     private static final String ARGS_ERROR =
             "❌ Команда /verify вызывается без параметров.";
@@ -39,4 +39,4 @@ public class VerifyCommand implements BotCommand {
         }
         return sessionCoordinator.start(userId, DialogType.VERIFY);
     }
-}
+}*/

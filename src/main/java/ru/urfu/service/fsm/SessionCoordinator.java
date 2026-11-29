@@ -50,7 +50,7 @@ public class SessionCoordinator {
     /**
      * Сервис добавления новой платформы.
      */
-    private final FsmService<VerifySession> verifyFsm;
+    //private final FsmService<VerifySession> verifyFsm;
 
 
     /**
@@ -65,13 +65,13 @@ public class SessionCoordinator {
     public SessionCoordinator(
             SessionStore sessionStore,
             FsmService<CheckinSession> checkinFsm,
-            FsmService<StatsSession> statsFsm,
-            FsmService<VerifySession> verifyFsm
+            FsmService<StatsSession> statsFsm
+            //FsmService<VerifySession> verifyFsm
     ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
         this.checkinFsm = Objects.requireNonNull(checkinFsm, "checkinFsm не может быть null");
         this.statsFsm = Objects.requireNonNull(statsFsm, "statsFsm не может быть null");
-        this.verifyFsm = Objects.requireNonNull(verifyFsm, "verifyFsm не может быть null");
+        //this.verifyFsm = Objects.requireNonNull(verifyFsm, "verifyFsm не может быть null");
     }
 
     /**
@@ -90,7 +90,7 @@ public class SessionCoordinator {
         StepTransition transition = switch (dialogType) {
             case CHECKIN -> checkinFsm.start(userId);
             case STATS -> statsFsm.start(userId);
-            case VERIFY -> verifyFsm.start(userId);
+            //case VERIFY -> verifyFsm.start(userId);
         };
         return applyTransition(userId, transition);
     }
@@ -122,7 +122,7 @@ public class SessionCoordinator {
         StepTransition transition = switch (current.get()) {
             case CheckinSession session -> checkinFsm.handle(session, normalized);
             case StatsSession session -> statsFsm.handle(session, normalized);
-            case VerifySession session -> verifyFsm.handle(session, normalized);
+           // case VerifySession session -> verifyFsm.handle(session, normalized);
 
             default -> throw new IllegalStateException(
                     "Неподдерживаемый тип сессии: " + current.get().getClass().getName()
