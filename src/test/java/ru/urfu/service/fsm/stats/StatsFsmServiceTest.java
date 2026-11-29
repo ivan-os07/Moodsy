@@ -56,7 +56,8 @@ class StatsFsmServiceTest {
                 ZoneOffset.ofHours(3)
         );
 
-        service = new StatsFsmService(repository, new MoodAnalyticsService(), clock);
+        service = new StatsFsmService(repository, new MoodAnalyticsService(), clock,
+                new StatsFormatter(), new StatsKeyboard());
     }
 
     /**
