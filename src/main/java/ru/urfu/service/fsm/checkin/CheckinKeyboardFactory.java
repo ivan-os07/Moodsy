@@ -13,9 +13,24 @@ import java.util.Objects;
  */
 public class CheckinKeyboardFactory {
 
+    /**
+     * Команда отмены диалога без сохранения.
+     */
     private static final String CMD_EXIT = "/exit";
+
+    /**
+     * Команда возврата на предыдущий шаг.
+     */
     private static final String CMD_BACK = "/back";
+
+    /**
+     * Команда пропуска ввода заметки.
+     */
     private static final String CMD_SKIP = "/skip";
+
+    /**
+     * Команда подтверждения и сохранения записи.
+     */
     private static final String CMD_APPROVE = "/approve";
 
     /**
@@ -36,6 +51,11 @@ public class CheckinKeyboardFactory {
         };
     }
 
+    /**
+     * Создаёт клавиатуру для шага выбора оценки (от 1 до 10 и кнопка отмены).
+     *
+     * @return клавиатура шага {@link CheckinStep#SCORE}
+     */
     private Keyboard createScoreKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
@@ -58,6 +78,11 @@ public class CheckinKeyboardFactory {
         ));
     }
 
+    /**
+     * Создаёт клавиатуру для шага выбора сферы (все доступные сферы и навигация).
+     *
+     * @return клавиатура шага {@link CheckinStep#SPHERE}
+     */
     private Keyboard createSphereKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
@@ -75,6 +100,11 @@ public class CheckinKeyboardFactory {
         ));
     }
 
+    /**
+     * Создаёт клавиатуру для шага ввода заметки (пропуск и навигация).
+     *
+     * @return клавиатура шага {@link CheckinStep#NOTE}
+     */
     private Keyboard createNoteKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
@@ -87,6 +117,11 @@ public class CheckinKeyboardFactory {
         ));
     }
 
+    /**
+     * Создаёт клавиатуру для шага предпросмотра (сохранение, возврат и отмена).
+     *
+     * @return клавиатура шага {@link CheckinStep#PREVIEW}
+     */
     private Keyboard createPreviewKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
