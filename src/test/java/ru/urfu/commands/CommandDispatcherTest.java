@@ -10,7 +10,9 @@ import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.checkin.CheckinFsmService;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -61,7 +63,9 @@ class CommandDispatcherTest {
         StatsFsmService statsFsmService = new StatsFsmService(
                 repository,
                 new MoodAnalyticsService(),
-                clock
+                clock,
+                new StatsFormatter(),
+                new StatsKeyboard()
         );
         sessionCoordinator = new SessionCoordinator(sessionStore, checkinFsmService, statsFsmService);
 

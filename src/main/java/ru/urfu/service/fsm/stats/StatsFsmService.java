@@ -1,9 +1,7 @@
 package ru.urfu.service.fsm.stats;
 
 import ru.urfu.application.BotResponse;
-import ru.urfu.application.Keyboard;
-import ru.urfu.application.KeyboardButton;
-import ru.urfu.application.KeyboardRow;
+
 import ru.urfu.model.MoodEntry;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
@@ -12,13 +10,10 @@ import ru.urfu.service.analytics.StatisticsPeriod;
 import ru.urfu.service.fsm.FsmService;
 import ru.urfu.service.fsm.StepTransition;
 
-import java.text.DecimalFormat;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Управляет диалогом команды /stats
@@ -40,18 +35,7 @@ public class StatsFsmService implements FsmService<StatsSession> {
      * Сообщение об отсутствии отметок за период
      */
     private static final String NO_ENTRIES = "Записей нет, используйте /checkin";
-    /**
-     * Шаблон для отображения календарных дат
-     */
-    private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-    /**
-     * Шаблон для отображения даты и времени
-     */
-    private final DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
-    /**
-     * Идентификаторы пользователей, которые находятся на этапе выбора периода
-     */
-    private final Set<UUID> activeSessions = ConcurrentHashMap.newKeySet();
+
     /**
      * Репозиторий для хранения отметок пользователя
      */
@@ -64,6 +48,14 @@ public class StatsFsmService implements FsmService<StatsSession> {
      * Источник времени
      */
     private final Clock clock;
+    /**
+     * Форматтер статистики
+     */
+    private final StatsFormatter statsFormatter;
+    /**
+     * Создание клавиатуры статистики
+     */
+    private final StatsKeyboard statsKeyboard;
 
     /**
      * Создает сервис команды статистики
@@ -74,18 +66,22 @@ public class StatsFsmService implements FsmService<StatsSession> {
     public StatsFsmService(
             MoodRepository moodRepository,
             MoodAnalyticsService analyticsService,
-            Clock clock
+            Clock clock,
+            StatsFormatter statsFormatter,
+            StatsKeyboard statsKeyboard
     ) {
-        this.moodRepository = Objects.requireNonNull(moodRepository);
-        this.moodAnalyticsService = Objects.requireNonNull(analyticsService);
-        this.clock = Objects.requireNonNull(clock)
+        this.moodRepository = Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
+        this.moodAnalyticsService = Objects.requireNonNull(analyticsService, "analyticsService не может быть null");
+        this.clock = Objects.requireNonNull(clock, "clock не может быть null")
                 .withZone(ZoneOffset.ofHours(3));
+        this.statsFormatter = Objects.requireNonNull(statsFormatter, "statsFormatter не может быть null");
+        this.statsKeyboard = Objects.requireNonNull(statsKeyboard, "statsKeyboard не может быть null");
     }
 
     @Override
     public StepTransition start(UUID userId) {
         StatsSession statsSession = new StatsSession(userId);
-        BotResponse response = new BotResponse(PERIOD_MESSAGE, createKeyboard());
+        BotResponse response = new BotResponse(PERIOD_MESSAGE, statsKeyboard.create());
         return new StepTransition(response, statsSession);
     }
 
@@ -97,7 +93,7 @@ public class StatsFsmService implements FsmService<StatsSession> {
 
         if (period == null) {
             return new StepTransition(new BotResponse(
-                    PERIOD_ERROR, createKeyboard()),
+                    PERIOD_ERROR, statsKeyboard.create()),
                     session
             );
         }
@@ -122,7 +118,7 @@ public class StatsFsmService implements FsmService<StatsSession> {
             return NO_ENTRIES;
         }
         MoodStatistics statistics = moodAnalyticsService.calculate(entries);
-        return formatStatistics(period, from, toExclusive, statistics);
+        return statsFormatter.format(period, from, toExclusive, statistics);
     }
     /**
      * Находит период по аргументу команды
@@ -139,92 +135,6 @@ public class StatsFsmService implements FsmService<StatsSession> {
         return null;
     }
 
-    /**
-     * Формирует итоговое сообщение пользователю
-     *
-     * @param period      выбранный календарный период
-     * @param from        начало периода включительно
-     * @param toExclusive конец периода исключительно
-     * @param statistics  рассчитанные показатели
-     * @return текст статистики для пользователя
-     */
-    private String formatStatistics(
-            StatisticsPeriod period,
-            LocalDateTime from,
-            LocalDateTime toExclusive,
-            MoodStatistics statistics) {
-        DecimalFormat averageFormatter = new DecimalFormat("0.00");
-
-        return "\uD83D\uDCCA Статистика за " +
-                period.getDisplayName() +
-                " (" +
-                from.format(dateFormatter) +
-                " - " +
-                toExclusive.minusDays(1).format(dateFormatter) +
-                ")\n" +
-                "Средняя оценка: " +
-                averageFormatter.format(statistics.averageScore()) +
-                "/10\n" +
-                "Лучший день: " +
-                formatEntry(statistics.bestDay()) +
-                "\n" +
-                "Худший день: " +
-                formatEntry(statistics.worstDay()) +
-                "\n" +
-                "Самая частая сфера: " +
-                statistics.mostFrequentSphere().getDisplayName() +
-                " (" +
-                statistics.sphereCount() +
-                " " +
-                getMarkWord(statistics.sphereCount()) +
-                ")";
-    }
-
-    /**
-     * Формирует дату, время и оценку одной отметки
-     *
-     * @param entry отметка пользователя
-     * @return отформатированный текст
-     */
-    private String formatEntry(MoodEntry entry) {
-        return entry.createdAt().format(dateTimeFormatter)
-                + " - " + entry.score() + "/10";
-    }
-
-    /**
-     * Возвращает правильную форму слова "отметка" для заданного количества
-     *
-     * @param count количество отметок
-     * @return правильная форма слова "отметка"
-     */
-    private String getMarkWord(int count) {
-        int lastTwoDigits = count % 100;
-        if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
-            return "отметок";
-        }
-        int lastDigit = count % 10;
-        if (lastDigit == 1) return "отметка";
-        if (lastDigit >= 2 && lastDigit <= 4) {
-            return "отметки";
-        }
-        return "отметок";
 
 
-    }
-
-    /**
-     * Создает клавиатуру для выбора периода
-     * @return клавиатура с выбором периода
-     */
-    private Keyboard createKeyboard() {
-        List<KeyboardRow> rows = new ArrayList<>();
-        rows.add(new KeyboardRow(List.of(
-                new KeyboardButton("Неделя", "week"),
-                new KeyboardButton("Месяц", "month")
-        )));
-        rows.add(new KeyboardRow(List.of(
-                new KeyboardButton("Отмена", "/exit")
-        )));
-        return new Keyboard(rows);
-    }
 }

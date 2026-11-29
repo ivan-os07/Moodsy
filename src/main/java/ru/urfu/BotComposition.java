@@ -14,7 +14,9 @@ import ru.urfu.service.fsm.SessionStore;
 import ru.urfu.service.fsm.checkin.CheckinFsmService;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
+import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
 
 import java.time.Clock;
@@ -89,7 +91,9 @@ public class BotComposition {
         FsmService<StatsSession> statsFsm = new StatsFsmService(
                 moodRepository,
                 analyticsService,
-                moscowClock
+                moscowClock,
+                new StatsFormatter(),
+                new StatsKeyboard()
         );
         return new SessionCoordinator(
                 sessionStore,
