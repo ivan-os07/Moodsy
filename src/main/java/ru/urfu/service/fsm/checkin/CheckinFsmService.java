@@ -25,47 +25,47 @@ public class CheckinFsmService implements FsmService<CheckinSession> {
     /**
      * Команда возврата на предыдущий шаг.
      */
-    private final String CMD_BACK = "/back";
+    private static final String CMD_BACK = "/back";
 
     /**
      * Команда пропуска заметки.
      */
-    private final String CMD_SKIP = "/skip";
+    private static final String CMD_SKIP = "/skip";
 
     /**
      * Команда сохранения записи.
      */
-    private final String CMD_APPROVE = "/approve";
+    private static final String CMD_APPROVE = "/approve";
 
     /**
      * Команда отмены записи.
      */
-    private final String CMD_REJECT = "/reject";
+    private static final String CMD_REJECT = "/reject";
 
     /**
      * Минимально допустимая оценка настроения.
      */
-    private final int MIN_SCORE = 1;
+    private static final int MIN_SCORE = 1;
 
     /**
      * Максимально допустимая оценка настроения.
      */
-    private final int MAX_SCORE = 10;
+    private static final int MAX_SCORE = 10;
 
     /**
      * Приглашение ввести оценку.
      */
-    private final String SCORE_PROMPT = "Введите оценку от 1 до 10";
+    private static final String SCORE_PROMPT = "Введите оценку от 1 до 10";
 
     /**
      * Приглашение ввести заметку.
      */
-    private final String NOTE_PROMPT = "Добавьте заметку или отправьте /skip";
+    private static final String NOTE_PROMPT = "Добавьте заметку или отправьте /skip";
 
     /**
      * Сообщение о выборе сферы
      */
-    private final String SPHERE_PROMPT = """
+    private static final String SPHERE_PROMPT = """
             Выберете сферу из предложенных:
             Дела, Общение, Здоровье, Отдых
             """;
@@ -73,43 +73,43 @@ public class CheckinFsmService implements FsmService<CheckinSession> {
     /**
      * Сообщение об ошибке оценки.
      */
-    private final String SCORE_ERROR = "❌ Ошибка: оценка настроения должна быть числом от 1 до 10.";
+    private static final String SCORE_ERROR = "❌ Ошибка: оценка настроения должна быть числом от 1 до 10.";
 
     /**
      * Сообщение о неизвестной команде на шаге заметки.
      */
-    private final String UNKNOWN_COMMAND = "❌ Неизвестная команда. Доступны: /skip, /back, /exit";
+    private static final String UNKNOWN_COMMAND = "❌ Неизвестная команда. Доступны: /skip, /back, /exit";
 
     /**
      * Сообщение об ошибке при вызове команды /skip не на шаге заметки.
      */
-    private final String SKIP_ERROR = "❌ Ошибка: команда /skip доступна только при вводе заметки.";
+    private static final String SKIP_ERROR = "❌ Ошибка: команда /skip доступна только при вводе заметки.";
 
 
     /**
      * Сообщение о невозможности вернуться назад с первого шага.
      */
-    private final String FIRST_STEP = "❌ Вы на первом шаге, вернуться назад нельзя.";
+    private static final String FIRST_STEP = "❌ Вы на первом шаге, вернуться назад нельзя.";
 
     /**
      * Подсказка о доступных действиях на шаге предпросмотра.
      */
-    private final String PREVIEW_HINT = "Пожалуйста, подтвердите запись с помощью /approve или отмените через /reject.";
+    private static final String PREVIEW_HINT = "Пожалуйста, подтвердите запись с помощью /approve или отмените через /reject.";
 
     /**
      * Сообщение об успешном сохранении записи.
      */
-    private final String SAVED = "✅ Запись сохранена.";
+    private static final String SAVED = "✅ Запись сохранена.";
 
     /**
      * Сообщение о завершении диалога без сохранения.
      */
-    private final String EXITED = "Сессия завершена без сохранения отметки";
+    private static final String EXITED = "Сессия завершена без сохранения отметки";
 
     /**
      * Сообщение об ошибке при выборе сферы
      */
-    private final String SPHERE_ERROR = "❌Ошибка: НЕОБХОДИМО выбрать только из предложенных сфер.";
+    private static final String SPHERE_ERROR = "❌Ошибка: НЕОБХОДИМО выбрать только из предложенных сфер.";
 
     /**
      * Репозиторий записей настроения.

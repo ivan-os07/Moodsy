@@ -3,6 +3,7 @@ package ru.urfu.service.fsm;
 import ru.urfu.application.BotResponse;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.stats.StatsSession;
+import ru.urfu.service.fsm.verify.VerifySession;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -19,17 +20,17 @@ public class SessionCoordinator {
     /**
      * Команда /exit
      */
-    private final String CMD_EXIT = "/exit";
+    private static final String CMD_EXIT = "/exit";
 
     /**
      * Текст отсутствия активного диалога
      */
-    private final String NO_SESSION = "Активного диалога нет.";
+    private static final String NO_SESSION = "Активного диалога нет.";
 
     /**
      * Текст отмены диалога
      */
-    private final String CANCELLED = "Диалог отменён.";
+    private static final String CANCELLED = "Диалог отменён.";
 
     /**
      * Хранилище открытых сессий диалогов.
@@ -46,6 +47,11 @@ public class SessionCoordinator {
      */
     private final FsmService<StatsSession> statsFsm;
 
+    /**
+     * Сервис добавления новой платформы.
+     */
+    private final FsmService<VerifySession> verifyFsm;
+
 
     /**
      * Создаёт сервис координатора.
@@ -53,12 +59,19 @@ public class SessionCoordinator {
      * @param sessionStore хранилище открытых сессий
      * @param checkinFsm   сервис чекина
      * @param statsFsm     сервис статистики
+     * @param verifyFsm    сервис добавления новой платформы.
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public SessionCoordinator(SessionStore sessionStore, FsmService<CheckinSession> checkinFsm, FsmService<StatsSession> statsFsm) {
+    public SessionCoordinator(
+            SessionStore sessionStore,
+            FsmService<CheckinSession> checkinFsm,
+            FsmService<StatsSession> statsFsm,
+            FsmService<VerifySession> verifyFsm
+    ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
         this.checkinFsm = Objects.requireNonNull(checkinFsm, "checkinFsm не может быть null");
         this.statsFsm = Objects.requireNonNull(statsFsm, "statsFsm не может быть null");
+        this.verifyFsm = Objects.requireNonNull(verifyFsm, "verifyFsm не может быть null");
     }
 
     /**
@@ -77,6 +90,7 @@ public class SessionCoordinator {
         StepTransition transition = switch (dialogType) {
             case CHECKIN -> checkinFsm.start(userId);
             case STATS -> statsFsm.start(userId);
+            case VERIFY -> verifyFsm.start(userId);
         };
         return applyTransition(userId, transition);
     }
@@ -108,6 +122,7 @@ public class SessionCoordinator {
         StepTransition transition = switch (current.get()) {
             case CheckinSession session -> checkinFsm.handle(session, normalized);
             case StatsSession session -> statsFsm.handle(session, normalized);
+            case VerifySession session -> verifyFsm.handle(session, normalized);
 
             default -> throw new IllegalStateException(
                     "Неподдерживаемый тип сессии: " + current.get().getClass().getName()

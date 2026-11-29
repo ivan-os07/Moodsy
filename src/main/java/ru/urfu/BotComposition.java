@@ -18,6 +18,12 @@ import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsFsmService;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
+import ru.urfu.service.fsm.verify.VerifyFsmService;
+import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
+import ru.urfu.service.fsm.verify.VerifySession;
+import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
+import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -56,6 +62,10 @@ public class BotComposition {
         this.userService = new UserService(userRepository);
         SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
+        LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
+
+        LinkService linkService = new LinkService(linkCodeStore, accountMerger);
+
         // Команды
         CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
@@ -63,6 +73,9 @@ public class BotComposition {
         registry.register(new CheckinCommand(sessionCoordinator));
         registry.register(new StatsCommand(sessionCoordinator));
         registry.register(new HistoryCommand(moodRepository));
+
+        registry.register(new LinkCommand(linkService));
+        registry.register(new VerifyCommand(sessionCoordinator));
 
         // Диспетчер
         this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
@@ -83,6 +96,7 @@ public class BotComposition {
         SessionStore sessionStore = new InMemorySessionStore();
         CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
 
+
         FsmService<CheckinSession> checkinFsm = new CheckinFsmService(
                 moodRepository,
                 moscowClock,
@@ -95,10 +109,16 @@ public class BotComposition {
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
+
+        FsmService<VerifySession> verifyFsm = new VerifyFsmService(
+                linkService, new VerifyKeyboardFactory()
+        );
+
         return new SessionCoordinator(
                 sessionStore,
                 checkinFsm,
-                statsFsm
+                statsFsm,
+                verifyFsm
         );
     }
 
