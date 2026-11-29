@@ -27,10 +27,6 @@ import java.util.Objects;
  * создавать в тестах.
  */
 public class BotComposition {
-    /**
-     * Хранилище команд.
-     */
-    private final CommandRegistry registry;
 
     /**
      * Диспетчер, который маршрутизирует сообщения по командам.
@@ -59,7 +55,7 @@ public class BotComposition {
         SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
         // Команды
-        this.registry = new CommandRegistry();
+        CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
         registry.register(new HelpCommand(registry));
         registry.register(new CheckinCommand(sessionCoordinator));
@@ -70,7 +66,15 @@ public class BotComposition {
         this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
-    private static SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
+    /**
+     * Создаёт координатор диалоговых сессий с общим хранилищем
+     * и сервисами сценариев.
+     *
+     * @param moodRepository репозиторий записей настроения
+     * @param moscowClock    источник времени в московском часовом поясе
+     * @return координатор диалоговых сессий
+     */
+    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
         // FSM: единое хранилище, сценарии и координатор
@@ -94,14 +98,6 @@ public class BotComposition {
         );
     }
 
-    /**
-     * Возвращает реестр команд (используется в тестах).
-     *
-     * @return реестр команд
-     */
-    CommandRegistry getRegistry() {
-        return registry;
-    }
 
     /**
      * Возвращает диспетчер входящих сообщений.
