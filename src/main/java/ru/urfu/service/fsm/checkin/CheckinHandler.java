@@ -4,7 +4,7 @@ import ru.urfu.application.BotResponse;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.MoodRepository;
-import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.StepTransition;
 
 import java.time.Clock;
@@ -20,7 +20,7 @@ import java.util.*;
  *     <li>Сохраняет готовую запись в репозиторий</li>
  * </ul>
  */
-public class CheckinFsmService implements FsmService<CheckinSession> {
+public class CheckinHandler implements FsmHandler<CheckinSession> {
 
     /**
      * Команда возврата на предыдущий шаг.
@@ -133,7 +133,7 @@ public class CheckinFsmService implements FsmService<CheckinSession> {
      * @param clock           источник времени; время приводится к московскому (UTC+3)
      * @param keyboardFactory фабрика клавиатур для шагов чекина
      */
-    public CheckinFsmService(
+    public CheckinHandler(
             MoodRepository moodRepository,
             Clock clock,
             CheckinKeyboardFactory keyboardFactory

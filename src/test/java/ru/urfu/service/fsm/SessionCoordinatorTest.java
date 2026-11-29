@@ -6,12 +6,9 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
-import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.checkin.CheckinSession;
-import ru.urfu.service.fsm.checkin.CheckinStep;
+import ru.urfu.service.fsm.checkin.*;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
 
@@ -38,12 +35,12 @@ class SessionCoordinatorTest {
     /**
      * Сервис диалога чекина.
      */
-    private CheckinFsmService checkinFsmService;
+    private CheckinHandler checkinHandler;
 
     /**
      * Сервис диалога статистики.
      */
-    private StatsFsmService statsFsmService;
+    private StatsHandler statsHandler;
 
     /**
      * Тестируемый координатор.
@@ -66,12 +63,12 @@ class SessionCoordinatorTest {
                 Instant.parse("2026-11-02T12:00:00Z"),
                 ZoneOffset.UTC
         );
-        checkinFsmService = new CheckinFsmService(
+        checkinHandler = new CheckinHandler(
                 moodRepository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        statsFsmService = new StatsFsmService(
+        statsHandler = new StatsHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
@@ -80,8 +77,8 @@ class SessionCoordinatorTest {
         );
         coordinator = new SessionCoordinator(
                 sessionStore,
-                checkinFsmService,
-                statsFsmService
+                checkinHandler,
+                statsHandler
         );
         userId = UUID.randomUUID();
     }
@@ -312,7 +309,7 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullSessionStore() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(null, checkinFsmService, statsFsmService)
+                () -> new SessionCoordinator(null, checkinHandler, statsHandler)
         );
 
         Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
@@ -325,10 +322,10 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullCheckinFsm() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(sessionStore, null, statsFsmService)
+                () -> new SessionCoordinator(sessionStore, null, statsHandler)
         );
 
-        Assertions.assertEquals("checkinFsm не может быть null", exception.getMessage());
+        Assertions.assertEquals("checkinHandler не может быть null", exception.getMessage());
     }
 
     /**
@@ -338,10 +335,10 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullStatsFsm() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(sessionStore, checkinFsmService, null)
+                () -> new SessionCoordinator(sessionStore, checkinHandler, null)
         );
 
-        Assertions.assertEquals("statsFsm не может быть null", exception.getMessage());
+        Assertions.assertEquals("statsHandler не может быть null", exception.getMessage());
     }
 
     /**

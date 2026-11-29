@@ -7,7 +7,7 @@ import java.util.UUID;
  *
  * @param <S> конкретный тип сессии, с которым работает сценарий
  */
-public interface FsmService<S extends UserSession> {
+public interface FsmHandler<S extends UserSession> {
 
     /**
      * Запускает новый диалог и возвращает первый шаг.

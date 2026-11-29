@@ -8,10 +8,10 @@ import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 
 import java.time.Clock;
@@ -41,7 +41,8 @@ public class StatsCommandTest {
     private UUID userId;
 
     /**
-     * Создаёт команду /stats с реальным координатором на in-memory зависимостях.
+     * Создаёт команду /stats с реальным координатором
+     * на in-memory зависимостях.
      */
     @BeforeEach
     void setUp() {
@@ -51,22 +52,22 @@ public class StatsCommandTest {
                 ZoneId.of("Europe/Moscow")
         );
         InMemoryMoodRepository moodRepository = new InMemoryMoodRepository();
-        StatsFsmService statsFsmService = new StatsFsmService(
+        StatsHandler statsHandler = new StatsHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
-        CheckinFsmService checkinFsmService = new CheckinFsmService(
+        CheckinHandler checkinHandler = new CheckinHandler(
                 moodRepository,
                 clock,
                 new CheckinKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
                 new InMemorySessionStore(),
-                checkinFsmService,
-                statsFsmService
+                checkinHandler,
+                statsHandler
         );
         command = new StatsCommand(sessionCoordinator);
     }

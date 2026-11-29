@@ -21,7 +21,7 @@ import java.util.UUID;
 /**
  * Тестирование конечного автомата checkin
  */
-class CheckinFsmServiceTest {
+class CheckinHandlerTest {
 
     /**
      * Репозиторий записей настроения в памяти.
@@ -36,7 +36,7 @@ class CheckinFsmServiceTest {
     /**
      * Тестируемый FSM-сервис.
      */
-    private CheckinFsmService service;
+    private CheckinHandler service;
 
     /**
      * Идентификатор тестового пользователя.
@@ -55,7 +55,7 @@ class CheckinFsmServiceTest {
     void setUp() {
         moodRepository = new InMemoryMoodRepository();
         clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
-        service = new CheckinFsmService(moodRepository, clock, new CheckinKeyboardFactory());
+        service = new CheckinHandler(moodRepository, clock, new CheckinKeyboardFactory());
         userId = UUID.randomUUID();
     }
 
@@ -618,7 +618,7 @@ class CheckinFsmServiceTest {
     void testConstructorRejectsNullMoodRepository() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinFsmService(null, clock, new CheckinKeyboardFactory())
+                () -> new CheckinHandler(null, clock, new CheckinKeyboardFactory())
         );
 
         Assertions.assertEquals("moodRepository не может быть null", exception.getMessage());
@@ -631,7 +631,7 @@ class CheckinFsmServiceTest {
     void testConstructorRejectsNullClock() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinFsmService(moodRepository, null, new CheckinKeyboardFactory())
+                () -> new CheckinHandler(moodRepository, null, new CheckinKeyboardFactory())
         );
 
         Assertions.assertEquals("clock не может быть null", exception.getMessage());
@@ -644,7 +644,7 @@ class CheckinFsmServiceTest {
     void testConstructorRejectsNullKeyboardFactory() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinFsmService(moodRepository, clock, null)
+                () -> new CheckinHandler(moodRepository, clock, null)
         );
 
         Assertions.assertEquals("keyboardFactory не может быть null", exception.getMessage());

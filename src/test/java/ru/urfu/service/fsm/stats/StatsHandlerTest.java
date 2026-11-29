@@ -19,14 +19,14 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 
 /**
- * Тестируем fsm команды stats
+ * Тестируем обработчик диалога получения статистики
  */
-class StatsFsmServiceTest {
+class StatsHandlerTest {
 
     /**
      * Сервис конечного автомата статистики
      */
-    private StatsFsmService service;
+    private StatsHandler service;
 
     /**
      * Репозиторий отметок
@@ -56,7 +56,7 @@ class StatsFsmServiceTest {
                 ZoneOffset.ofHours(3)
         );
 
-        service = new StatsFsmService(
+        service = new StatsHandler(
                 repository,
                 new MoodAnalyticsService(),
                 clock,
@@ -159,7 +159,7 @@ class StatsFsmServiceTest {
     /**
      * Тестируем правильное склонение слова "отметка" для разных количеств записей
      *
-     * @param count         количество отметок
+     * @param count        количество отметок
      * @param expectedWord ожидаемая форма слова
      */
     @ParameterizedTest
@@ -188,8 +188,14 @@ class StatsFsmServiceTest {
         startDialog();
         StepTransition result = send("week");
 
-        Assertions.assertTrue(
-                result.response().text().endsWith("(" + count + " " + expectedWord + ")")
+        Assertions.assertEquals(
+                """
+                        📊 Статистика за неделю (02.11.2026 - 08.11.2026)
+                        Средняя оценка: 5,00/10
+                        Лучший день: 02.11.2026 10:00 - 5/10
+                        Худший день: 02.11.2026 10:00 - 5/10
+                        Самая частая сфера: Дела (%d %s)""".formatted(count, expectedWord), result.response().text()
+
         );
     }
 

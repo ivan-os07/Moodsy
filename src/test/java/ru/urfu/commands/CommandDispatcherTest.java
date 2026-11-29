@@ -8,10 +8,10 @@ import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 
 import java.time.Clock;
@@ -55,19 +55,19 @@ class CommandDispatcherTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
         InMemoryMoodRepository repository = new InMemoryMoodRepository();
         InMemorySessionStore sessionStore = new InMemorySessionStore();
-        CheckinFsmService checkinFsmService = new CheckinFsmService(
+        CheckinHandler checkinHandler = new CheckinHandler(
                 repository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        StatsFsmService statsFsmService = new StatsFsmService(
+        StatsHandler statsHandler = new StatsHandler(
                 repository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
-        sessionCoordinator = new SessionCoordinator(sessionStore, checkinFsmService, statsFsmService);
+        sessionCoordinator = new SessionCoordinator(sessionStore, checkinHandler, statsHandler);
 
         CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");
