@@ -15,7 +15,7 @@ class HelpCommandTest {
     /**
      * Идентификатор пользователя для вызовов команды в тестах.
      */
-    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
+    private final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
 
     /**
      * Хранилище команд, из которого /help берет список

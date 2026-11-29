@@ -20,7 +20,7 @@ class BotCompositionTest {
     /**
      * Сообщение о неизвестной команде.
      */
-    private static final String UNKNOWN = "Неизвестная команда";
+    private final String UNKNOWN = "Неизвестная команда";
 
     /**
      * Зарегистрированные команды

@@ -25,7 +25,7 @@ class CheckinCommandTest {
     /**
      * Сообщение о вызове команды с параметрами.
      */
-    private static final String ARGS_ERROR =
+    private final String ARGS_ERROR =
             "❌ Команда /checkin вызывается без параметров.";
 
     /**

@@ -16,22 +16,22 @@ public class CheckinKeyboardFactory {
     /**
      * Команда отмены диалога без сохранения.
      */
-    private static final String CMD_EXIT = "/exit";
+    private final String CMD_EXIT = "/exit";
 
     /**
      * Команда возврата на предыдущий шаг.
      */
-    private static final String CMD_BACK = "/back";
+    private final String CMD_BACK = "/back";
 
     /**
      * Команда пропуска ввода заметки.
      */
-    private static final String CMD_SKIP = "/skip";
+    private final String CMD_SKIP = "/skip";
 
     /**
      * Команда подтверждения и сохранения записи.
      */
-    private static final String CMD_APPROVE = "/approve";
+    private final String CMD_APPROVE = "/approve";
 
     /**
      * Формирует клавиатуру, соответствующую текущему шагу чекина.

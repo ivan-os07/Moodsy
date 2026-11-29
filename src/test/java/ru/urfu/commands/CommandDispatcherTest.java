@@ -25,7 +25,7 @@ class CommandDispatcherTest {
     /**
      * Идентификатор пользователя, от имени которого вызываются команды.
      */
-    private static final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
+    private final UUID USER_ID = UUID.fromString("00000000-0000-0000-0000-000000000123");
 
     /**
      * Диспетчер
