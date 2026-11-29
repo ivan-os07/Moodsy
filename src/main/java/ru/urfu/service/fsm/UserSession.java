@@ -7,5 +7,9 @@ import java.util.UUID;
  * userId идентификатор пользователя, которому принадлежит диалог.
  */
 public interface UserSession {
+    /**
+     * Получение id пользователя
+     * @return id пользователя
+     */
     UUID userId();
 }
