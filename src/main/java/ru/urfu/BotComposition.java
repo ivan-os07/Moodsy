@@ -70,7 +70,15 @@ public class BotComposition {
         this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
     }
 
-    private static SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
+    /**
+     * Создаёт координатор диалоговых сессий с общим хранилищем
+     * и сервисами сценариев.
+     *
+     * @param moodRepository репозиторий записей настроения
+     * @param moscowClock    источник времени в московском часовом поясе
+     * @return координатор диалоговых сессий
+     */
+    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
         // FSM: единое хранилище, сценарии и координатор
