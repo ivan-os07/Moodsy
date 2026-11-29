@@ -39,26 +39,26 @@ public class SessionCoordinator {
     /**
      * Сервис чекина.
      */
-    private final FsmService<CheckinSession> checkinFsm;
+    private final FsmHandler<CheckinSession> checkinHandler;
 
     /**
      * Сервис статистики.
      */
-    private final FsmService<StatsSession> statsFsm;
+    private final FsmHandler<StatsSession> statsHandler;
 
 
     /**
      * Создаёт сервис координатора.
      *
      * @param sessionStore хранилище открытых сессий
-     * @param checkinFsm   сервис чекина
-     * @param statsFsm     сервис статистики
+     * @param checkinHandler   обработчик чекина
+     * @param statsHandler     обработчик статистики
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public SessionCoordinator(SessionStore sessionStore, FsmService<CheckinSession> checkinFsm, FsmService<StatsSession> statsFsm) {
+    public SessionCoordinator(SessionStore sessionStore, FsmHandler<CheckinSession> checkinHandler, FsmHandler<StatsSession> statsHandler) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
-        this.checkinFsm = Objects.requireNonNull(checkinFsm, "checkinFsm не может быть null");
-        this.statsFsm = Objects.requireNonNull(statsFsm, "statsFsm не может быть null");
+        this.checkinHandler = Objects.requireNonNull(checkinHandler, "checkinHandler не может быть null");
+        this.statsHandler = Objects.requireNonNull(statsHandler, "statsHandler не может быть null");
     }
 
     /**
@@ -75,8 +75,8 @@ public class SessionCoordinator {
         Objects.requireNonNull(dialogType, "dialogType не может быть null");
 
         StepTransition transition = switch (dialogType) {
-            case CHECKIN -> checkinFsm.start(userId);
-            case STATS -> statsFsm.start(userId);
+            case CHECKIN -> checkinHandler.start(userId);
+            case STATS -> statsHandler.start(userId);
         };
         return applyTransition(userId, transition);
     }
@@ -106,8 +106,8 @@ public class SessionCoordinator {
         }
 
         StepTransition transition = switch (current.get()) {
-            case CheckinSession session -> checkinFsm.handle(session, normalized);
-            case StatsSession session -> statsFsm.handle(session, normalized);
+            case CheckinSession session -> checkinHandler.handle(session, normalized);
+            case StatsSession session -> statsHandler.handle(session, normalized);
 
             default -> throw new IllegalStateException(
                     "Неподдерживаемый тип сессии: " + current.get().getClass().getName()

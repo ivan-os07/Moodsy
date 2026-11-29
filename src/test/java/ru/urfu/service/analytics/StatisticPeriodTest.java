@@ -61,17 +61,17 @@ public class StatisticPeriodTest {
      */
     @Test
     void testRejectNull() {
-        NullPointerException weekException =
+        NullPointerException startException =
                 Assertions.assertThrows(NullPointerException.class,
                         () -> StatisticsPeriod.WEEK.getStart(null));
         Assertions.assertEquals("currentDateTime не может быть null",
-                weekException.getMessage());
+                startException.getMessage());
 
-        NullPointerException monthException =
+        NullPointerException endException =
                 Assertions.assertThrows(NullPointerException.class,
                         () -> StatisticsPeriod.MONTH.getEndExclusive(null));
         Assertions.assertEquals("currentDateTime не может быть null",
-                monthException.getMessage());
+                endException.getMessage());
 
     }
 }
