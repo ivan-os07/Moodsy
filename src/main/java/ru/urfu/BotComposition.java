@@ -27,10 +27,6 @@ import java.util.Objects;
  * создавать в тестах.
  */
 public class BotComposition {
-    /**
-     * Хранилище команд.
-     */
-    private final CommandRegistry registry;
 
     /**
      * Диспетчер, который маршрутизирует сообщения по командам.
@@ -59,7 +55,7 @@ public class BotComposition {
         SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
         // Команды
-        this.registry = new CommandRegistry();
+        CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
         registry.register(new HelpCommand(registry));
         registry.register(new CheckinCommand(sessionCoordinator));
@@ -102,14 +98,6 @@ public class BotComposition {
         );
     }
 
-    /**
-     * Возвращает реестр команд (используется в тестах).
-     *
-     * @return реестр команд
-     */
-    CommandRegistry getRegistry() {
-        return registry;
-    }
 
     /**
      * Возвращает диспетчер входящих сообщений.
