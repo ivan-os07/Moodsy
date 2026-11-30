@@ -171,7 +171,15 @@ public class Database implements AutoCloseable {
             throw new RepositoryException("Ошибка чтения базы данных", e);
         }
     }
-
+    /**
+     * Выполняет операцию в транзакции: при исключении все изменения откатываются
+     * Непроверяемые исключения из операции пробрасываются без изменений
+     *
+     * @param work операция
+     * @param <T>  тип результата
+     * @return результат операции
+     * @throws RepositoryException при ошибке SQL
+     */
     public <T> T inTransaction(SqlWork<T> work) {
         Objects.requireNonNull(work, "work не может быть null");
         try (Connection connection = openConnection()) {

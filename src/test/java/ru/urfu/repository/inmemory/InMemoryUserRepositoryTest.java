@@ -1,4 +1,4 @@
-package ru.urfu.repository;
+package ru.urfu.repository.inmemory;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;

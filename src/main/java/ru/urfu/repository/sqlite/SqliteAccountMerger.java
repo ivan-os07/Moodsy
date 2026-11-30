@@ -56,7 +56,9 @@ public class SqliteAccountMerger implements AccountMerger {
             throw new IllegalArgumentException("Пользователь не найден" + userId);
         }
     }
-
+    /**
+     * Конфликт: у обоих пользователей уже есть аккаунт на одной и той же платформе
+     */
     private boolean hasPlatformConflict(Connection connection, UUID ownerUserId, UUID joiningUserId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 """
@@ -74,7 +76,10 @@ public class SqliteAccountMerger implements AccountMerger {
             }
         }
     }
-
+    /**
+     * Переносит строки таблицы от присоединяемого пользователя к владельцу
+     * Имя таблицы берётся только из констант в этом классе, не от пользователя
+     */
     private void moveRows(Connection connection, String tableName, UUID ownerUserId, UUID joiningUserId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE " + tableName + " SET user_id = ? WHERE user_id = ?"

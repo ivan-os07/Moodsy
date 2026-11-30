@@ -30,12 +30,26 @@ import java.util.*;
  *
  */
 public class DiscordBot extends ListenerAdapter {
+    /**
+     * Название необязательного параметра слеш-команд с аргументами,
+     * например {@code /history 5}
+     */
     private static final String ARGS_OPTION = "args";
-
+    /**
+     * Диспетчер для маршрутизации команд
+     */
     private final CommandDispatcher commandDispatcher;
+    /**
+     * Сервис поиска и создания внутренних пользователей
+     */
     private final UserService userService;
-
+    /**
+     *
+     */
     private final DiscordMessageText messageText = new DiscordMessageText();
+    /**
+     * Сборка кнопок
+     */
     private final DiscordKeyboardFactory keyboardFactory = new
             DiscordKeyboardFactory();
     /**
@@ -43,6 +57,12 @@ public class DiscordBot extends ListenerAdapter {
      */
     private JDA jda;
 
+    /**
+     * Создает бота
+     * @param commandDispatcher диспетчер для обработки команд
+     * @param userService сервис для создания и поиска внутренних пользователей
+     * @throws NullPointerException если любой из аргументов null
+     */
     public DiscordBot(
             CommandDispatcher commandDispatcher,
             UserService userService) {
@@ -54,6 +74,14 @@ public class DiscordBot extends ListenerAdapter {
 
     }
 
+    /**
+     * Подключается к Discord, регистрируем слеш-команды
+     * и начинает принимать сообщения (события)
+     * Метод не блокирует поток так как JDA
+     * работает в других потоках, нежели TelegramBot
+     * @param token токен discordBot
+     * @throws InterruptedException если ожидаемое подключение прервано
+     */
     public void start(String token) throws InterruptedException {
         jda = JDABuilder.createLight(token, List.of(GatewayIntent.DIRECT_MESSAGES,
                         GatewayIntent.MESSAGE_CONTENT))
@@ -63,6 +91,9 @@ public class DiscordBot extends ListenerAdapter {
         System.out.println("Discord-бот запущен и слушает...");
     }
 
+    /**
+     * Отключается от дискорда, если нет подключения ничего не делает
+     */
     public void stop() {
         if (jda != null) {
             jda.shutdown();
@@ -84,7 +115,7 @@ public class DiscordBot extends ListenerAdapter {
 
                 List<String> parts = messageText.split(
                         response.text(),
-                        messageText.MAX_LENGHT
+                        messageText.MAX_LENGTH
                 );
 
                 List<ActionRow> rows = response.keyboard()
@@ -150,7 +181,7 @@ public class DiscordBot extends ListenerAdapter {
             BotResponse response = handle(event.getAuthor().getId(),
                     text);
             List<String> parts = messageText.split(response.text(),
-                    messageText.MAX_LENGHT);
+                    messageText.MAX_LENGTH);
             List<ActionRow> rows =
                     response.keyboard().map(keyboardFactory::createRows).orElse(List.of());
 
@@ -166,6 +197,10 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /**
+     * Создает слеш-команды
+     * @return
+     */
     private List<SlashCommandData> createSlashCommands() {
         return List.of(
                 createSlashCommand("start", "Начать работу с ботом"),
@@ -178,6 +213,12 @@ public class DiscordBot extends ListenerAdapter {
         );
     }
 
+    /**
+     *
+     * @param name имя
+     * @param description описание
+     * @return
+     */
     private SlashCommandData createSlashCommand(String name, String description) {
         return Commands.slash(name, description)
                 .setContexts(InteractionContextType.BOT_DM)
@@ -189,12 +230,14 @@ public class DiscordBot extends ListenerAdapter {
                 );
     }
 
-    private String toSlashName(String commandKey) {
-        String name = commandKey.startsWith("/") ? commandKey.substring(1) : commandKey;
-        return name.toLowerCase(Locale.ROOT);
-    }
 
-
+    /**
+     * Находит или создает внутреннего пользователя по
+     * Discord-аккаунту и передает текст диспетчеру
+     * @param discordUserId идентификатор пользователя в дискорде
+     * @param text текст команды, сообщения или нажатой кнопки
+     * @return ответ бота
+     */
     private BotResponse handle(String discordUserId, String text) {
         PlatformIdentity identity = new PlatformIdentity(PlatformType.DISCORD, discordUserId);
         UUID userId = userService.getOrCreateUserId(identity);
@@ -202,6 +245,9 @@ public class DiscordBot extends ListenerAdapter {
 
     }
 
+    /**
+     * Отсылает остальные части длинного сообщения, кнопки прикрепляются к последней части
+     */
     private void sendRemainingParts(InteractionHook hook, List<String> parts, List<ActionRow> rows) {
         for (int i = 1; i < parts.size(); i++) {
             WebhookMessageCreateAction message = hook.sendMessage(parts.get(i));

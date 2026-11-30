@@ -1,12 +1,20 @@
 package ru.urfu;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 import ru.urfu.commands.CommandDispatcher;
-import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.repository.InMemoryUserRepository;
+import ru.urfu.model.PlatformIdentity;
+import ru.urfu.model.PlatformType;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
+import ru.urfu.repository.inmemory.InMemoryUserRepository;
+import ru.urfu.repository.sqlite.Database;
+import ru.urfu.repository.sqlite.SqliteAccountMerger;
+import ru.urfu.repository.sqlite.SqliteMoodRepository;
+import ru.urfu.repository.sqlite.SqliteUserRepository;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -47,7 +55,7 @@ class BotCompositionTest {
     /**
      * Композитор на in-memory зависимостях.
      */
-    private final BotComposition composition = new BotComposition(
+    private BotComposition composition = new BotComposition(
             Clock.fixed(Instant.parse("2026-01-01T12:00:00Z"),
                     ZoneOffset.UTC
             ),
@@ -55,6 +63,48 @@ class BotCompositionTest {
             new InMemoryUserRepository(),
             (ownerUserId, joiningUserId) -> true
     );
+    /**
+     * База данных в оперативной памяти
+     */
+    private Database database;
+    /**
+     * Счетчик для уникальных платформенных идентичностей
+     */
+    private int userCounter;
+    /**
+     * Композитор
+     */
+    private BotComposition botComposition;
+
+    @BeforeEach
+    void setUp() {
+        database = new Database();
+
+        composition = new BotComposition(
+                Clock.fixed(
+                        Instant.parse("2026-01-01T12:00:00Z"),
+                        ZoneOffset.UTC
+                ),
+                new SqliteMoodRepository(database),
+                new SqliteUserRepository(database),
+                new SqliteAccountMerger(database)
+        );
+    }
+
+    @AfterEach
+    void tearDown() {
+        database.close();
+    }
+
+    /**
+     * Создаёт пользователя в базе: записи настроения привязаны к существующему пользователю
+     *
+     * @return внутренний идентификатор пользователя
+     */
+    private UUID newUser(PlatformType type) {
+        return composition.getUserService().getOrCreateUserId(
+                new PlatformIdentity(type, "test-" + (++userCounter)));
+    }
 
     /**
      * Проверка, что все команды подключены
@@ -90,7 +140,7 @@ class BotCompositionTest {
      */
     @Test
     void checkinCommandAndDispatcherShareSessionCoordinator() {
-        UUID user = UUID.randomUUID();
+        UUID user = newUser(PlatformType.TELEGRAM);
         composition.getDispatcher().handle(user, "/checkin");
 
         String reply = composition.getDispatcher().handle(user, "7").text();
@@ -104,7 +154,7 @@ class BotCompositionTest {
      */
     @Test
     void checkinShowsUpInHistory() {
-        UUID user = UUID.randomUUID();
+        UUID user = newUser(PlatformType.TELEGRAM);
         CommandDispatcher dispatcher = composition.getDispatcher();
 
         Assertions.assertTrue(dispatcher
@@ -129,8 +179,8 @@ class BotCompositionTest {
      */
     @Test
     void linkCodeIsAcceptedByVerifyThroughComposition() {
-        UUID ownerId = UUID.randomUUID();
-        UUID joiningId = UUID.randomUUID();
+        UUID ownerId = newUser(PlatformType.TELEGRAM);
+        UUID joiningId = newUser(PlatformType.DISCORD);
 
         String linkText = composition.getDispatcher().handle(ownerId, "/link").text();
 

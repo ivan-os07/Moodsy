@@ -129,7 +129,10 @@ public class SqliteUserRepository implements UserRepository {
             }
         }
     }
-
+    /**
+     * Собирает пользователя из строк вида: (id пользователя, платформа, id на платформе)
+     * У пользователя без платформ платформа в строке равна null
+     */
     private Optional<User> readUser(ResultSet resultSet) throws SQLException {
         UUID userId = null;
         List<PlatformIdentity> identities = new ArrayList<>();

@@ -39,10 +39,10 @@ public class DiscordKeyboardFactory {
         if (button.action().length() > MAX_ACTION_LENGTH){
             throw new IllegalArgumentException("Действие кнопки не помещается");
         }
-        String lable = button.label().length() > MAX_LABEL_LENGTH
-                ? button.label().substring(0, MAX_LABEL_LENGTH - 3) + "..."
+        String label = button.label().length() > MAX_LABEL_LENGTH
+                ? button.label().substring(0, MAX_LABEL_LENGTH - 3) + "…"
                 : button.label();
-        return Button.secondary(button.action(), lable);
+        return Button.secondary(button.action(), label);
 
     }
 }

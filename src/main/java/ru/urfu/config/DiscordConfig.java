@@ -1,4 +1,4 @@
-package ru.urfu.transport.discord;
+package ru.urfu.config;
 
 import java.util.Optional;
 import java.util.function.Function;
