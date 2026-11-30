@@ -96,7 +96,7 @@ class VerifyFsmHandlerTest {
      * @return обработчик диалога привязки
      */
     private VerifyFsmHandler createHandler(boolean mergeResult) {
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> mergeResult;
+        AccountMerger accountMerger = (_, _) -> mergeResult;
         return new VerifyFsmHandler(
                 new LinkService(linkCodeStore, accountMerger),
                 new VerifyKeyboardFactory()
@@ -256,7 +256,7 @@ class VerifyFsmHandlerTest {
                 () -> new VerifyFsmHandler(
                         new LinkService(
                                 linkCodeStore,
-                                (ownerUserId, joiningUserId) -> true
+                                (_, _) -> true
                         ),
                         null
                 )

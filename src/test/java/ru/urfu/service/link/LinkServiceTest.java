@@ -54,7 +54,7 @@ class LinkServiceTest {
     void testGenerateCodeStoresCodeForOwner() {
         LinkService linkService = new LinkService(
                 linkCodeStore,
-                (ownerUserId, joiningUserId) -> true,
+                (_, _) -> true,
                 () -> code
         );
 
@@ -76,7 +76,7 @@ class LinkServiceTest {
         );
         LinkService linkService = new LinkService(
                 linkCodeStore,
-                (ownerUserId, joiningUserId) -> true,
+                (_, _) -> true,
                 generatedCodes::poll
         );
 
@@ -95,6 +95,7 @@ class LinkServiceTest {
      */
     @Test
     void testVerifyCodeSuccessRemovesCodeAndMergesAccounts() {
+        // AtomicInteger для лямбда-функции
         AtomicInteger mergeCalls = new AtomicInteger();
         UUID[] actualOwner = new UUID[1];
         UUID[] actualJoining = new UUID[1];
@@ -123,7 +124,7 @@ class LinkServiceTest {
     @Test
     void testVerifyCodeRejectsMissingOrMalformedCode() {
         AtomicInteger mergeCalls = new AtomicInteger();
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> {
+        AccountMerger accountMerger = (_, _) -> {
             mergeCalls.incrementAndGet();
             return true;
         };
@@ -152,7 +153,7 @@ class LinkServiceTest {
     @Test
     void testVerifyCodeSelfLinkKeepsCode() {
         AtomicInteger mergeCalls = new AtomicInteger();
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> {
+        AccountMerger accountMerger = (_, _) -> {
             mergeCalls.incrementAndGet();
             return true;
         };
@@ -172,7 +173,7 @@ class LinkServiceTest {
     @Test
     void testVerifyCodePlatformConflictKeepsCode() {
         AtomicInteger mergeCalls = new AtomicInteger();
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> {
+        AccountMerger accountMerger = (_, _) -> {
             mergeCalls.incrementAndGet();
             return false;
         };
@@ -194,7 +195,7 @@ class LinkServiceTest {
     void testVerifyCodeRejectsNullJoiningUserId() {
         LinkService linkService = new LinkService(
                 linkCodeStore,
-                (ownerUserId, joiningUserId) -> true
+                (_, _) -> true
         );
 
         NullPointerException exception = Assertions.assertThrows(
