@@ -79,7 +79,7 @@ public class BotComposition {
         registry.register(new HistoryCommand(moodRepository));
 
         registry.register(new LinkCommand(linkService));
-        //registry.register(new VerifyCommand(sessionCoordinator));
+        registry.register(new VerifyCommand(sessionCoordinator));
 
         // Диспетчер
         this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
@@ -114,15 +114,15 @@ public class BotComposition {
                 new StatsKeyboard()
         );
 
-        /*FsmService<VerifySession> verifyFsm = new VerifyFsmService(
+        FsmService<VerifySession> verifyFsm = new VerifyFsmService(
                 linkService, new VerifyKeyboardFactory()
-        );*/
+        );
 
         return new SessionCoordinator(
                 sessionStore,
                 checkinFsm,
-                statsFsm
-                //verifyFsm
+                statsFsm,
+                verifyFsm
         );
     }
 
