@@ -7,7 +7,7 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.analytics.MoodStatistics;
 import ru.urfu.service.analytics.StatisticsPeriod;
-import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.StepTransition;
 
 import java.time.Clock;
@@ -20,7 +20,7 @@ import java.util.*;
  * предлагает выбрать период, обрабатывает выбор
  * и формирует статистику за указанный период
  */
-public class StatsFsmService implements FsmService<StatsSession> {
+public class StatsFsmHandler implements FsmHandler<StatsSession> {
 
     /**
      * Сообщение с предложением выбора статистики
@@ -63,7 +63,7 @@ public class StatsFsmService implements FsmService<StatsSession> {
      * @param analyticsService сервис для расчета статистики
      * @param clock источник времени
      */
-    public StatsFsmService(
+    public StatsFsmHandler(
             MoodRepository moodRepository,
             MoodAnalyticsService analyticsService,
             Clock clock,

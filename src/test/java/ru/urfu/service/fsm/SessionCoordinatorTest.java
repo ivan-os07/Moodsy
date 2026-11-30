@@ -6,14 +6,19 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.checkin.CheckinStep;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
+import ru.urfu.service.fsm.verify.VerifyFsmHandler;
+import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
+import ru.urfu.service.fsm.verify.VerifySession;
+import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -38,12 +43,17 @@ class SessionCoordinatorTest {
     /**
      * Сервис диалога чекина.
      */
-    private CheckinFsmService checkinFsmService;
+    private CheckinFsmHandler checkinFsmService;
 
     /**
      * Сервис диалога статистики.
      */
-    private StatsFsmService statsFsmService;
+    private StatsFsmHandler statsFsmService;
+
+    /**
+     * Сервис диалога привязки новой платформы.
+     */
+    private VerifyFsmHandler verifyFsmService;
 
     /**
      * Тестируемый координатор.
@@ -66,22 +76,27 @@ class SessionCoordinatorTest {
                 Instant.parse("2026-11-02T12:00:00Z"),
                 ZoneOffset.UTC
         );
-        checkinFsmService = new CheckinFsmService(
+        checkinFsmService = new CheckinFsmHandler(
                 moodRepository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        statsFsmService = new StatsFsmService(
+        statsFsmService = new StatsFsmHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
+        verifyFsmService = new VerifyFsmHandler(
+                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new VerifyKeyboardFactory()
+        );
         coordinator = new SessionCoordinator(
                 sessionStore,
                 checkinFsmService,
-                statsFsmService
+                statsFsmService,
+                verifyFsmService
         );
         userId = UUID.randomUUID();
     }
@@ -120,6 +135,39 @@ class SessionCoordinatorTest {
 
         Assertions.assertInstanceOf(StatsSession.class, session);
         Assertions.assertEquals(userId, session.userId());
+    }
+
+    /**
+     * Проверяет, что старт привязки создаёт и сохраняет сессию привязки.
+     */
+    @Test
+    void testStartVerifyStoresVerifySession() {
+        BotResponse response = coordinator.start(userId, DialogType.VERIFY);
+
+        Assertions.assertEquals(
+                "Для привязки новой платформы введите код",
+                response.text()
+        );
+        Assertions.assertTrue(coordinator.hasActiveSession(userId));
+
+        UserSession session = sessionStore.findById(userId).orElseThrow();
+
+        Assertions.assertInstanceOf(VerifySession.class, session);
+        Assertions.assertEquals(userId, session.userId());
+    }
+
+    /**
+     * Проверяет, что ввод в сессии привязки передаётся в FSM привязки.
+     */
+    @Test
+    void testHandleVerifyInputRoutesToVerifyFsm() {
+        coordinator.start(userId, DialogType.VERIFY);
+
+        BotResponse response = coordinator.handle(userId, "не-код");
+
+        Assertions.assertEquals("Ошибка неверный код", response.text());
+        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertTrue(coordinator.hasActiveSession(userId));
     }
 
     /**
@@ -312,7 +360,8 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullSessionStore() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(null, checkinFsmService, statsFsmService)
+                () -> new SessionCoordinator(
+                        null, checkinFsmService, statsFsmService, verifyFsmService)
         );
 
         Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
@@ -325,7 +374,8 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullCheckinFsm() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(sessionStore, null, statsFsmService)
+                () -> new SessionCoordinator(
+                        sessionStore, null, statsFsmService, verifyFsmService)
         );
 
         Assertions.assertEquals("checkinFsm не может быть null", exception.getMessage());
@@ -338,10 +388,25 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullStatsFsm() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(sessionStore, checkinFsmService, null)
+                () -> new SessionCoordinator(
+                        sessionStore, checkinFsmService, null, verifyFsmService)
         );
 
         Assertions.assertEquals("statsFsm не может быть null", exception.getMessage());
+    }
+
+    /**
+     * Проверяет, что конструктор отклоняет {@code null}-сервис привязки платформы.
+     */
+    @Test
+    void testConstructorRejectsNullVerifyFsm() {
+        NullPointerException exception = Assertions.assertThrows(
+                NullPointerException.class,
+                () -> new SessionCoordinator(
+                        sessionStore, checkinFsmService, statsFsmService, null)
+        );
+
+        Assertions.assertEquals("verifyFsm не может быть null", exception.getMessage());
     }
 
     /**

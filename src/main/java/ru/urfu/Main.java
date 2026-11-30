@@ -4,6 +4,9 @@ import ru.urfu.config.TelegramConfig;
 import ru.urfu.repository.sqlite.Database;
 import ru.urfu.repository.sqlite.DatabaseConfig;
 import ru.urfu.repository.sqlite.RepositoryException;
+import ru.urfu.repository.sqlite.SqliteAccountMerger;
+import ru.urfu.repository.sqlite.SqliteMoodRepository;
+import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.transport.telegram.TelegramBot;
 
 import java.time.Clock;
@@ -38,18 +41,24 @@ public class Main {
             return;
         }
 
-        // время мск UTC+3
-        BotComposition composition = new BotComposition(Clock.system(ZoneOffset.ofHours(3)), database);
+        try (database) {
+            // время мск UTC+3
+            BotComposition composition = new BotComposition(
+                    Clock.system(ZoneOffset.ofHours(3)),
+                    new SqliteMoodRepository(database),
+                    new SqliteUserRepository(database),
+                    new SqliteAccountMerger(database)
+            );
 
-
-        // Инициализация и запуск транспортного слоя (Telegram-бота)
-        // Использование try-with-resources гарантирует корректное закрытие ресурсов бота
-        try (TelegramBot bot = new TelegramBot(
-                tgConfig.getBotToken(),
-                composition.getDispatcher(),
-                composition.getUserService()
-        )) {
-            bot.start();
+            // Инициализация и запуск транспортного слоя (Telegram-бота)
+            // Использование try-with-resources гарантирует корректное закрытие ресурсов бота
+            try (TelegramBot bot = new TelegramBot(
+                    tgConfig.getBotToken(),
+                    composition.getDispatcher(),
+                    composition.getUserService()
+            )) {
+                bot.start();
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }

@@ -63,7 +63,7 @@ public class SqliteAccountMerger implements AccountMerger {
                         SELECT 1
                         FROM platform_identities a
                         JOIN platform_identities b ON a.platform = b.platform
-                        WHERE a.user_id = ? AND b.user_id = ?""
+                        WHERE a.user_id = ? AND b.user_id = ?
                         LIMIT 1
                         """
         )) {
