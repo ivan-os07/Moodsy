@@ -3,10 +3,6 @@ package ru.urfu;
 import ru.urfu.commands.*;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
-import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
-import ru.urfu.repository.sqlite.SqliteMoodRepository;
-import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.FsmHandler;
@@ -33,9 +29,10 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 /**
- * Composition root: единственное место, где создаются и связываются
- * компоненты приложения. Не зависит от Telegram, поэтому его можно
- * создавать в тестах.
+ * Composition root: связывает сервисы, диалоговые сценарии и команды.
+ * Конкретные реализации хранилищ передаются снаружи, поэтому класс
+ * не зависит от Telegram и SQLite и может собираться в тестах на
+ * in-memory зависимостях.
  */
 public class BotComposition {
 
@@ -52,22 +49,28 @@ public class BotComposition {
     /**
      * Собирает все компоненты приложения.
      *
-     * @param clock    источник времени
-     * @param database база данных для репозиториев и слияния аккаунтов
-     * @throws NullPointerException если {@code clock} или {@code database} равны {@code null}
+     * @param clock          источник времени
+     * @param moodRepository репозиторий записей настроения
+     * @param userRepository репозиторий пользователей
+     * @param accountMerger  компонент слияния аккаунтов
+     * @throws NullPointerException если любой аргумент равен {@code null}
      */
-    public BotComposition(Clock clock, Database database) {
+    public BotComposition(
+            Clock clock,
+            MoodRepository moodRepository,
+            UserRepository userRepository,
+            AccountMerger accountMerger
+    ) {
         Clock moscowClock = Objects.requireNonNull(clock, "clock не может быть null")
                 .withZone(ZoneOffset.ofHours(3));
-        Objects.requireNonNull(database, "database не может быть null");
+        Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
+        Objects.requireNonNull(userRepository, "userRepository не может быть null");
+        Objects.requireNonNull(accountMerger, "accountMerger не может быть null");
 
         // Данные и сервисы
-        MoodRepository moodRepository = new SqliteMoodRepository(database);
-        UserRepository userRepository = new SqliteUserRepository(database);
         this.userService = new UserService(userRepository);
 
         LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
-        AccountMerger accountMerger = new SqliteAccountMerger(database);
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
         SessionCoordinator sessionCoordinator =
