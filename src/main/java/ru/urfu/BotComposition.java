@@ -52,8 +52,9 @@ public class BotComposition {
     /**
      * Собирает все компоненты приложения.
      *
-     * @param clock источник времени
-     * @throws NullPointerException если {@code clock} равен {@code null}
+     * @param clock    источник времени
+     * @param database база данных для репозиториев и слияния аккаунтов
+     * @throws NullPointerException если {@code clock} или {@code database} равны {@code null}
      */
     public BotComposition(Clock clock, Database database) {
         Clock moscowClock = Objects.requireNonNull(clock, "clock не может быть null")
@@ -64,11 +65,13 @@ public class BotComposition {
         MoodRepository moodRepository = new SqliteMoodRepository(database);
         UserRepository userRepository = new SqliteUserRepository(database);
         this.userService = new UserService(userRepository);
-        SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
         LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
         AccountMerger accountMerger = new SqliteAccountMerger(database);
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
+
+        SessionCoordinator sessionCoordinator =
+                getSessionCoordinator(moodRepository, moscowClock, linkService);
 
         // Команды
         CommandRegistry registry = new CommandRegistry();
@@ -91,9 +94,14 @@ public class BotComposition {
      *
      * @param moodRepository репозиторий записей настроения
      * @param moscowClock    источник времени в московском часовом поясе
+     * @param linkService    сервис привязки новой платформы
      * @return координатор диалоговых сессий
      */
-    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
+    private SessionCoordinator getSessionCoordinator(
+            MoodRepository moodRepository,
+            Clock moscowClock,
+            LinkService linkService
+    ) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
         // FSM: единое хранилище, сценарии и координатор
