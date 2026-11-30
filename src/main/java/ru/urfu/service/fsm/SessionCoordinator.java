@@ -40,17 +40,17 @@ public class SessionCoordinator {
     /**
      * Сервис чекина.
      */
-    private final FsmService<CheckinSession> checkinFsm;
+    private final FsmHandler<CheckinSession> checkinFsm;
 
     /**
      * Сервис статистики.
      */
-    private final FsmService<StatsSession> statsFsm;
+    private final FsmHandler<StatsSession> statsFsm;
 
     /**
      * Сервис добавления новой платформы.
      */
-    private final FsmService<VerifySession> verifyFsm;
+    private final FsmHandler<VerifySession> verifyFsm;
 
 
     /**
@@ -64,9 +64,9 @@ public class SessionCoordinator {
      */
     public SessionCoordinator(
             SessionStore sessionStore,
-            FsmService<CheckinSession> checkinFsm,
-            FsmService<StatsSession> statsFsm,
-            FsmService<VerifySession> verifyFsm
+            FsmHandler<CheckinSession> checkinFsm,
+            FsmHandler<StatsSession> statsFsm,
+            FsmHandler<VerifySession> verifyFsm
     ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
         this.checkinFsm = Objects.requireNonNull(checkinFsm, "checkinFsm не может быть null");

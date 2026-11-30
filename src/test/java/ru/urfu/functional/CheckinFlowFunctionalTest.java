@@ -10,10 +10,10 @@ import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 
 import java.time.Clock;
@@ -52,12 +52,12 @@ class CheckinFlowFunctionalTest {
         InMemorySessionStore sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC);
-        CheckinFsmService checkinFsmService = new CheckinFsmService(
+        CheckinFsmHandler checkinFsmService = new CheckinFsmHandler(
                 moodRepository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        StatsFsmService statsFsmService = new StatsFsmService(
+        StatsFsmHandler statsFsmService = new StatsFsmHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,

@@ -6,12 +6,12 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.checkin.CheckinStep;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
 
@@ -38,12 +38,12 @@ class SessionCoordinatorTest {
     /**
      * Сервис диалога чекина.
      */
-    private CheckinFsmService checkinFsmService;
+    private CheckinFsmHandler checkinFsmService;
 
     /**
      * Сервис диалога статистики.
      */
-    private StatsFsmService statsFsmService;
+    private StatsFsmHandler statsFsmService;
 
     /**
      * Тестируемый координатор.
@@ -66,12 +66,12 @@ class SessionCoordinatorTest {
                 Instant.parse("2026-11-02T12:00:00Z"),
                 ZoneOffset.UTC
         );
-        checkinFsmService = new CheckinFsmService(
+        checkinFsmService = new CheckinFsmHandler(
                 moodRepository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        statsFsmService = new StatsFsmService(
+        statsFsmService = new StatsFsmHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,

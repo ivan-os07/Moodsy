@@ -7,18 +7,18 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.SessionStore;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
-import ru.urfu.service.fsm.verify.VerifyFsmService;
+import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.InMemoryLinkCodeStore;
@@ -97,12 +97,12 @@ public class BotComposition {
         CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
 
 
-        FsmService<CheckinSession> checkinFsm = new CheckinFsmService(
+        FsmHandler<CheckinSession> checkinFsm = new CheckinFsmHandler(
                 moodRepository,
                 moscowClock,
                 checkinKeyboardFactory
         );
-        FsmService<StatsSession> statsFsm = new StatsFsmService(
+        FsmHandler<StatsSession> statsFsm = new StatsFsmHandler(
                 moodRepository,
                 analyticsService,
                 moscowClock,
@@ -110,7 +110,7 @@ public class BotComposition {
                 new StatsKeyboard()
         );
 
-        FsmService<VerifySession> verifyFsm = new VerifyFsmService(
+        FsmHandler<VerifySession> verifyFsm = new VerifyFsmHandler(
                 linkService, new VerifyKeyboardFactory()
         );
 
