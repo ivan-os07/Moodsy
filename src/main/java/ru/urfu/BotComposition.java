@@ -1,10 +1,12 @@
 package ru.urfu;
 
 import ru.urfu.commands.*;
-import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.repository.InMemoryUserRepository;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
+import ru.urfu.repository.sqlite.Database;
+import ru.urfu.repository.sqlite.SqliteAccountMerger;
+import ru.urfu.repository.sqlite.SqliteMoodRepository;
+import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.FsmService;
@@ -21,6 +23,7 @@ import ru.urfu.service.fsm.stats.StatsSession;
 import ru.urfu.service.fsm.verify.VerifyFsmService;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
+import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.InMemoryLinkCodeStore;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
@@ -52,18 +55,19 @@ public class BotComposition {
      * @param clock источник времени
      * @throws NullPointerException если {@code clock} равен {@code null}
      */
-    public BotComposition(Clock clock) {
+    public BotComposition(Clock clock, Database database) {
         Clock moscowClock = Objects.requireNonNull(clock, "clock не может быть null")
                 .withZone(ZoneOffset.ofHours(3));
+        Objects.requireNonNull(database, "database не может быть null");
 
         // Данные и сервисы
-        MoodRepository moodRepository = new InMemoryMoodRepository();
-        UserRepository userRepository = new InMemoryUserRepository();
+        MoodRepository moodRepository = new SqliteMoodRepository(database);
+        UserRepository userRepository = new SqliteUserRepository(database);
         this.userService = new UserService(userRepository);
         SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
 
         LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
-
+        AccountMerger accountMerger = new SqliteAccountMerger(database);
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
         // Команды

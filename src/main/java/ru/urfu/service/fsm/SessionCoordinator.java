@@ -122,7 +122,7 @@ public class SessionCoordinator {
         StepTransition transition = switch (current.get()) {
             case CheckinSession session -> checkinFsm.handle(session, normalized);
             case StatsSession session -> statsFsm.handle(session, normalized);
-            case VerifySession session -> verifyFsm.handle(session, normalized);
+           // case VerifySession session -> verifyFsm.handle(session, normalized);
 
             default -> throw new IllegalStateException(
                     "Неподдерживаемый тип сессии: " + current.get().getClass().getName()
