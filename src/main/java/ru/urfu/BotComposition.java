@@ -64,12 +64,12 @@ public class BotComposition {
         MoodRepository moodRepository = new SqliteMoodRepository(database);
         UserRepository userRepository = new SqliteUserRepository(database);
         this.userService = new UserService(userRepository);
-        SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository, moscowClock);
+
 
         LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
         AccountMerger accountMerger = new SqliteAccountMerger(database);
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
-
+        SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository,linkService, moscowClock);
         // Команды
         CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
@@ -93,7 +93,7 @@ public class BotComposition {
      * @param moscowClock    источник времени в московском часовом поясе
      * @return координатор диалоговых сессий
      */
-    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, Clock moscowClock) {
+    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, LinkService linkService, Clock moscowClock) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
         // FSM: единое хранилище, сценарии и координатор
