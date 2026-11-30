@@ -8,11 +8,15 @@ import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyFsmHandler;
+import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
+import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -55,19 +59,28 @@ class CommandDispatcherTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
         InMemoryMoodRepository repository = new InMemoryMoodRepository();
         InMemorySessionStore sessionStore = new InMemorySessionStore();
-        CheckinFsmService checkinFsmService = new CheckinFsmService(
+        CheckinFsmHandler checkinFsmService = new CheckinFsmHandler(
                 repository,
                 clock,
                 new CheckinKeyboardFactory()
         );
-        StatsFsmService statsFsmService = new StatsFsmService(
+        StatsFsmHandler statsFsmService = new StatsFsmHandler(
                 repository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
-        sessionCoordinator = new SessionCoordinator(sessionStore, checkinFsmService, statsFsmService);
+        VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
+                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new VerifyKeyboardFactory()
+        );
+        sessionCoordinator = new SessionCoordinator(
+                sessionStore,
+                checkinFsmService,
+                statsFsmService,
+                verifyFsmService
+        );
 
         CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");

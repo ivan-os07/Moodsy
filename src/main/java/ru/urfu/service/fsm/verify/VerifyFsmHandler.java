@@ -1,7 +1,7 @@
 package ru.urfu.service.fsm.verify;
 
 import ru.urfu.application.BotResponse;
-import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.StepTransition;
 import ru.urfu.service.link.LinkResult;
 import ru.urfu.service.link.LinkService;
@@ -13,7 +13,7 @@ import java.util.UUID;
  * Управляет диалогом команды /verify:
  * запрашивает одноразовый код и выполняет привязку новой платформы.
  */
-public class VerifyFsmService implements FsmService<VerifySession> {
+public class VerifyFsmHandler implements FsmHandler<VerifySession> {
 
     private static final String CODE_WAIT = "Для привязки новой платформы введите код";
     private static final String SUCCESS_MESSAGE = "Платформа успешно привязана";
@@ -31,7 +31,7 @@ public class VerifyFsmService implements FsmService<VerifySession> {
      * @param linkService     сервис проверки кодов и привязки
      * @param keyboardFactory фабрика клавиатур для диалога
      */
-    public VerifyFsmService(LinkService linkService, VerifyKeyboardFactory keyboardFactory) {
+    public VerifyFsmHandler(LinkService linkService, VerifyKeyboardFactory keyboardFactory) {
         this.linkService = Objects.requireNonNull(linkService, "linkService не может быть null");
         this.keyboardFactory = Objects.requireNonNull(keyboardFactory, "keyboardFactory не может быть null");
     }

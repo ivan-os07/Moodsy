@@ -3,24 +3,20 @@ package ru.urfu;
 import ru.urfu.commands.*;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
-import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
-import ru.urfu.repository.sqlite.SqliteMoodRepository;
-import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.FsmService;
+import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.SessionStore;
-import ru.urfu.service.fsm.checkin.CheckinFsmService;
+import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmService;
+import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsSession;
-import ru.urfu.service.fsm.verify.VerifyFsmService;
+import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.AccountMerger;
@@ -33,9 +29,10 @@ import java.time.ZoneOffset;
 import java.util.Objects;
 
 /**
- * Composition root: единственное место, где создаются и связываются
- * компоненты приложения. Не зависит от Telegram, поэтому его можно
- * создавать в тестах.
+ * Composition root: связывает сервисы, диалоговые сценарии и команды.
+ * Конкретные реализации хранилищ передаются снаружи, поэтому класс
+ * не зависит от Telegram и SQLite и может собираться в тестах на
+ * in-memory зависимостях.
  */
 public class BotComposition {
 
@@ -52,24 +49,33 @@ public class BotComposition {
     /**
      * Собирает все компоненты приложения.
      *
-     * @param clock источник времени
-     * @throws NullPointerException если {@code clock} равен {@code null}
+     * @param clock          источник времени
+     * @param moodRepository репозиторий записей настроения
+     * @param userRepository репозиторий пользователей
+     * @param accountMerger  компонент слияния аккаунтов
+     * @throws NullPointerException если любой аргумент равен {@code null}
      */
-    public BotComposition(Clock clock, Database database) {
+    public BotComposition(
+            Clock clock,
+            MoodRepository moodRepository,
+            UserRepository userRepository,
+            AccountMerger accountMerger
+    ) {
         Clock moscowClock = Objects.requireNonNull(clock, "clock не может быть null")
                 .withZone(ZoneOffset.ofHours(3));
-        Objects.requireNonNull(database, "database не может быть null");
+        Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
+        Objects.requireNonNull(userRepository, "userRepository не может быть null");
+        Objects.requireNonNull(accountMerger, "accountMerger не может быть null");
 
         // Данные и сервисы
-        MoodRepository moodRepository = new SqliteMoodRepository(database);
-        UserRepository userRepository = new SqliteUserRepository(database);
         this.userService = new UserService(userRepository);
 
-
         LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
-        AccountMerger accountMerger = new SqliteAccountMerger(database);
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
-        SessionCoordinator sessionCoordinator = getSessionCoordinator(moodRepository,linkService, moscowClock);
+
+        SessionCoordinator sessionCoordinator =
+                getSessionCoordinator(moodRepository, moscowClock, linkService);
+
         // Команды
         CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
@@ -91,9 +97,14 @@ public class BotComposition {
      *
      * @param moodRepository репозиторий записей настроения
      * @param moscowClock    источник времени в московском часовом поясе
+     * @param linkService    сервис привязки новой платформы
      * @return координатор диалоговых сессий
      */
-    private SessionCoordinator getSessionCoordinator(MoodRepository moodRepository, LinkService linkService, Clock moscowClock) {
+    private SessionCoordinator getSessionCoordinator(
+            MoodRepository moodRepository,
+            Clock moscowClock,
+            LinkService linkService
+    ) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
         // FSM: единое хранилище, сценарии и координатор
@@ -101,12 +112,12 @@ public class BotComposition {
         CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
 
 
-        FsmService<CheckinSession> checkinFsm = new CheckinFsmService(
+        FsmHandler<CheckinSession> checkinFsm = new CheckinFsmHandler(
                 moodRepository,
                 moscowClock,
                 checkinKeyboardFactory
         );
-        FsmService<StatsSession> statsFsm = new StatsFsmService(
+        FsmHandler<StatsSession> statsFsm = new StatsFsmHandler(
                 moodRepository,
                 analyticsService,
                 moscowClock,
@@ -114,7 +125,7 @@ public class BotComposition {
                 new StatsKeyboard()
         );
 
-        FsmService<VerifySession> verifyFsm = new VerifyFsmService(
+        FsmHandler<VerifySession> verifyFsm = new VerifyFsmHandler(
                 linkService, new VerifyKeyboardFactory()
         );
 

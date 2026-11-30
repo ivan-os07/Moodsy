@@ -21,12 +21,12 @@ import java.util.UUID;
 /**
  * Тестируем fsm команды stats
  */
-class StatsFsmServiceTest {
+class StatsFsmHandlerTest {
 
     /**
      * Сервис конечного автомата статистики
      */
-    private StatsFsmService service;
+    private StatsFsmHandler service;
 
     /**
      * Репозиторий отметок
@@ -56,7 +56,7 @@ class StatsFsmServiceTest {
                 ZoneOffset.ofHours(3)
         );
 
-        service = new StatsFsmService(repository, new MoodAnalyticsService(), clock,
+        service = new StatsFsmHandler(repository, new MoodAnalyticsService(), clock,
                 new StatsFormatter(), new StatsKeyboard());
     }
 
