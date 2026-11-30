@@ -1,6 +1,9 @@
 package ru.urfu;
 
 import ru.urfu.config.TelegramConfig;
+import ru.urfu.repository.sqlite.Database;
+import ru.urfu.repository.sqlite.DatabaseConfig;
+import ru.urfu.repository.sqlite.RepositoryException;
 import ru.urfu.transport.telegram.TelegramBot;
 
 import java.time.Clock;
@@ -26,9 +29,17 @@ public class Main {
             System.err.println(e.getMessage());
             return;
         }
+        Database database;
+        try {
+            database = new Database(new DatabaseConfig().getPath());
+        } catch (RepositoryException e){
+            System.err.println("Не удалось открыть базу данных" + e.getMessage());
+            e.printStackTrace();
+            return;
+        }
 
         // время мск UTC+3
-        BotComposition composition = new BotComposition(Clock.system(ZoneOffset.ofHours(3)));
+        BotComposition composition = new BotComposition(Clock.system(ZoneOffset.ofHours(3)), database);
 
 
         // Инициализация и запуск транспортного слоя (Telegram-бота)

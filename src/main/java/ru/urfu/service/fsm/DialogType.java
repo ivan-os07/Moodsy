@@ -17,5 +17,5 @@ public enum DialogType {
     /**
      * Диалог добавления новой платформы
      */
-    VERIFY,
+    VERIFY
 }
