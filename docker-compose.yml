@@ -1,0 +1,14 @@
+services:
+  moodsy-bot:
+    build: .
+    container_name: moodsy-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MOODSY_DB_PATH: /data/moodsy.db
+    volumes:
+      - moodsy-data:/data
+
+volumes:
+  moodsy-data:
