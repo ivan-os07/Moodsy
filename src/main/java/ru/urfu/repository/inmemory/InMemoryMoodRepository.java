@@ -1,6 +1,7 @@
-package ru.urfu.repository;
+package ru.urfu.repository.inmemory;
 
 import ru.urfu.model.MoodEntry;
+import ru.urfu.repository.MoodRepository;
 
 import java.time.LocalDateTime;
 import java.util.*;

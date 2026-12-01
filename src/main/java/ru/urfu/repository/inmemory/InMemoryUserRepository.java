@@ -1,7 +1,8 @@
-package ru.urfu.repository;
+package ru.urfu.repository.inmemory;
 
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.User;
+import ru.urfu.repository.UserRepository;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;

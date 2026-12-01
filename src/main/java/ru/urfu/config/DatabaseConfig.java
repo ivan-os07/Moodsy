@@ -1,4 +1,4 @@
-package ru.urfu.repository.sqlite;
+package ru.urfu.config;
 
 import java.nio.file.Path;
 import java.util.function.Function;

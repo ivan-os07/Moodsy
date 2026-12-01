@@ -155,4 +155,5 @@ public class BotComposition {
     public UserService getUserService() {
         return userService;
     }
+
 }
