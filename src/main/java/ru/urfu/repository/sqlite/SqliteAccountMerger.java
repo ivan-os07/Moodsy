@@ -18,9 +18,10 @@ public class SqliteAccountMerger implements AccountMerger {
     private final Database database;
 
     /**
-     * Создает сервис слияния поверх бд
+     * Создает сервис слияния пользователей поверх базы данных SQLite
      *
-     * @param database
+     * @param database база данных SQLite
+     * @throws NullPointerException если база данных равна null
      */
     public SqliteAccountMerger(Database database) {
         this.database = Objects.requireNonNull(database, "database не может быть null");
@@ -50,13 +51,22 @@ public class SqliteAccountMerger implements AccountMerger {
             return true;
         });
     }
-
+    /**
+     * Проверяет существование пользователя в базе данных.
+     *
+     * @param connection открытое соединение с базой данных
+     * @param userId внутренний UUID пользователя
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     * @throws IllegalArgumentException если пользователь не найден
+     */
     private void requireExists(Connection connection, UUID userId) throws SQLException {
         if (!database.userExists(connection, userId)) {
             throw new IllegalArgumentException("Пользователь не найден" + userId);
         }
     }
-
+    /**
+     * Конфликт: у обоих пользователей уже есть аккаунт на одной и той же платформе
+     */
     private boolean hasPlatformConflict(Connection connection, UUID ownerUserId, UUID joiningUserId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 """
@@ -74,7 +84,10 @@ public class SqliteAccountMerger implements AccountMerger {
             }
         }
     }
-
+    /**
+     * Переносит строки таблицы от присоединяемого пользователя к владельцу
+     * Имя таблицы берётся только из констант в этом классе, не от пользователя
+     */
     private void moveRows(Connection connection, String tableName, UUID ownerUserId, UUID joiningUserId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "UPDATE " + tableName + " SET user_id = ? WHERE user_id = ?"
@@ -86,6 +99,13 @@ public class SqliteAccountMerger implements AccountMerger {
 
     }
 
+    /**
+     * Удаляет пользователя из таблицы users.
+     *
+     * @param connection открытое соединение с базой данных
+     * @param userId внутренний UUID удаляемого пользователя
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private void deleteUser(Connection connection, UUID userId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "DELETE FROM users WHERE id = ?"

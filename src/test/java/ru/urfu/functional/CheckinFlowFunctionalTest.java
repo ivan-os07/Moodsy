@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
-import ru.urfu.repository.InMemoryMoodRepository;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;

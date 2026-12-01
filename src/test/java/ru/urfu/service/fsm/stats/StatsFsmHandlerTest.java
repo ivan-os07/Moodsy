@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import ru.urfu.application.Keyboard;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
-import ru.urfu.repository.InMemoryMoodRepository;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.StepTransition;
 

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
-import ru.urfu.repository.InMemoryMoodRepository;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 
 import java.time.LocalDateTime;
 import java.util.UUID;

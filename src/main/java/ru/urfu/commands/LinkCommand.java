@@ -10,15 +10,26 @@ import java.util.UUID;
  * Команда /link: генерирует одноразовый код для подключения новой платформы.
  */
 public class LinkCommand implements BotCommand {
-
+    /**
+     * Сообщение об ошибке при передаче с аргументами
+     */
     private static final String ARGS_ERROR =
             "❌ Команда /link вызывается без параметров.";
-
+    /**
+     * Префикс сообщения с одноразовым кодом
+     */
     private static final String CODE_MESSAGE_PREFIX =
             "Ваш код для подключения платформы: ";
-
+    /**
+     * Сервис генерации и проверки кодов подключения
+     */
     private final LinkService linkService;
 
+    /**
+     * Создает команду подключения новой платформы
+     *
+     * @param linkService сервис работы с кодами и подключением платформ
+     */
     public LinkCommand(LinkService linkService) {
         this.linkService = Objects.requireNonNull(linkService, "linkService не может быть null");
     }
