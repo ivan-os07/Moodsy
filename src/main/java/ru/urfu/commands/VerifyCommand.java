@@ -11,12 +11,21 @@ import java.util.UUID;
  * Команда /verify: запускает диалог привязки новой платформы по одноразовому коду.
  */
 public class VerifyCommand implements BotCommand {
-
+    /**
+     * Сообщение об ошибке при передаче с аргументами
+     */
     private static final String ARGS_ERROR =
             "❌ Команда /verify вызывается без параметров.";
-
+    /**
+     * Координатор диалоговых сессий
+     */
     private final SessionCoordinator sessionCoordinator;
 
+    /**
+     * Создает команду привязки новой платформы
+     *
+     * @param sessionCoordinator координатор диалогов
+     */
     public VerifyCommand(SessionCoordinator sessionCoordinator) {
         this.sessionCoordinator = Objects.requireNonNull(
                 sessionCoordinator, "sessionCoordinator не может быть null");

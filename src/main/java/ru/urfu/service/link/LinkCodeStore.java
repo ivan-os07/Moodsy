@@ -3,6 +3,10 @@ package ru.urfu.service.link;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Определяет контракт хранилища одноразовых кодов
+ * для подключения дополнительных платформенных аккаунтов
+ */
 public interface LinkCodeStore {
     /**
      * Сохранение кода по id пользователя
@@ -22,9 +26,10 @@ public interface LinkCodeStore {
     Optional<UUID> find(UUID code);
 
     /**
-     * Удаление кода.
-     * @param code код
-     * @return true, если код был
+     * Удаляет код подключения из хранилища
+     *
+     * @param code одноразовый код подключения
+     * @return true, если код существовал и был удалён, иначе false
      */
     boolean remove(UUID code);
 }

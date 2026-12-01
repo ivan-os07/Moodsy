@@ -104,22 +104,30 @@ class DatabaseTest {
         }
     }
 
+
     /**
-     * Тестируем откат транзакции после возникновения исключения
+     * Тестируем откат транзакции при возникновении исключения.
      */
     @Test
     void testFailedTransactionIsRolledBack() {
         try (Database database = new Database()) {
             SqliteUserRepository users = new SqliteUserRepository(database);
+            UUID userId = UUID.randomUUID();
 
             IllegalStateException exception = Assertions.assertThrows(
                     IllegalStateException.class,
                     () -> database.inTransaction(connection -> {
                         try (PreparedStatement statement =
-                                     connection.prepareStatement(
-                                             "INSERT INTO users (id) VALUES (?)"
-                                     )) {
-                            statement.setString(1, UUID.randomUUID().toString());
+                                     connection.prepareStatement("""
+                                         
+                                             INSERT INTO users (id, created_at)
+                                         VALUES (?, strftime(
+                                             '%Y-%m-%dT%H:%M:%f',
+                                             'now',
+                                             '+3 hours'
+                                         ))
+                                         """)) {
+                            statement.setString(1, userId.toString());
                             statement.executeUpdate();
                         }
 
@@ -128,6 +136,7 @@ class DatabaseTest {
             );
 
             Assertions.assertEquals("сбой после вставки", exception.getMessage());
+            Assertions.assertTrue(users.findById(userId).isEmpty());
 
             int count = database.read(connection -> {
                 try (Statement statement = connection.createStatement();
@@ -139,7 +148,6 @@ class DatabaseTest {
             });
 
             Assertions.assertEquals(0, count);
-            Assertions.assertTrue(users.findByPlatformIdentity(telegram).isEmpty());
         }
     }
 }

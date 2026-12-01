@@ -10,6 +10,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Реализация хранилища кода для подключения новой платформы
  */
 public class InMemoryLinkCodeStore implements LinkCodeStore {
+    /**
+     * Соответствие одноразовых кодов подключения внутренним UUID их владельцев.
+     */
     private final Map<UUID, UUID> codeToUser = new ConcurrentHashMap<>();
 
     @Override

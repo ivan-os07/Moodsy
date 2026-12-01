@@ -24,6 +24,9 @@ public class SqliteUserRepository implements UserRepository {
             LEFT JOIN platform_identities p ON p.user_id = u.id
             WHERE u.id = ?
             ORDER BY p.rowid""";
+    private static final String INSERT_USERSQL= """
+            INSERT INTO users (id, created_at)
+            VALUES (?, strftime('%Y-%m-%dT%H:%M:%f', 'now', '+3 hours'))""";
     /**
      * Пользователь по одному из его аккаунтов вместе со всеми его платформами
      */
@@ -111,6 +114,14 @@ public class SqliteUserRepository implements UserRepository {
 
 
     }
+
+    /**
+     * Загружает пользователя и все его платформы по внутренниму UUID
+     * @param connection открытое соединение с базой
+     * @param id внутренний UUID пользователя
+     * @return найденный пользователь или пустой список
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private Optional<User> loadById(Connection connection,  UUID id) throws SQLException {
 
         try (PreparedStatement statement = connection.prepareStatement(SELECT_BY_ID)){
@@ -120,6 +131,15 @@ public class SqliteUserRepository implements UserRepository {
             }
         }
     }
+
+    /**
+     * Загружает пользователя и все его платформенные идентичности
+     * по идентификатору аккаунта одной из подключенных платформ
+     * @param connection открытое соединение с бд
+     * @param identity платформенная идентичность пользователя
+     * @return найденный пользователь или пустой список
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private Optional<User> loadByIdentity(Connection connection, PlatformIdentity identity) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(SELECT_BY_IDENTITY)) {
             statement.setString(1, identity.platform().name());
@@ -152,6 +172,15 @@ public class SqliteUserRepository implements UserRepository {
                 ? Optional.empty()
                 : Optional.of(new User(userId, identities));
     }
+
+    /**
+     * Находит внутренний UUID пользователя, которому принадлежит
+     * платформенная идентичность
+     * @param connection открытое соединение с базой данных
+     * @param identity платформенная идентичность для поиска
+     * @return UUID пользователя или пустой Optional
+     * @throws SQLException если ошибка во время SQL-запроса
+     */
     private Optional<UUID> findOwner(Connection connection, PlatformIdentity identity) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT user_id FROM platform_identities "
@@ -166,6 +195,15 @@ public class SqliteUserRepository implements UserRepository {
             }
         }
     }
+
+    /**
+     * Проверяет, привязан ли к пользователю аккаунт указанной платформы
+     * @param connection открытое соединение с базой данных
+     * @param userId внутренний UUID пользователя
+     * @param platform тип платформы
+     * @return true, если у пользователя есть аккаунт указанной платформы
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private boolean hasPlatform(Connection connection, UUID userId, PlatformType platform) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT 1 FROM platform_identities WHERE user_id = ? AND platform = ?"
@@ -177,6 +215,14 @@ public class SqliteUserRepository implements UserRepository {
             }
         }
     }
+
+    /**
+     * Сохраняет платформенную идентичность и связывает ее с пользователем
+     * @param connection открытое соединение с бд
+     * @param userId внутренний идентификатор пользователя
+     * @param identity платформенная идентичность
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private void insertIdentity(Connection connection, UUID userId, PlatformIdentity identity) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO platform_identities (platform, platform_user_id, user_id) VALUES (?, ?, ?)"
@@ -187,9 +233,16 @@ public class SqliteUserRepository implements UserRepository {
             statement.executeUpdate();
             }
     }
+
+    /**
+     * Создает запись нового пользователя в таблице
+     * @param connection открытое соединение с бд
+     * @param userId внутренний идентификатор пользователя
+     * @throws SQLException если произошла ошибка выполнения SQL-запроса
+     */
     private void insertUser(Connection connection, UUID userId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "INSERT INTO users (id) VALUES (?)"
+                INSERT_USERSQL
         )){
             statement.setString(1, userId.toString());
             statement.executeUpdate();

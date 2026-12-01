@@ -11,6 +11,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
+/**
+ * Реализация репозитория с записями настроения в SQLite
+ * Обеспечивает сохранение и получение записей
+ */
 public class SqliteMoodRepository implements MoodRepository {
     /**
      * Формат даты в базе
@@ -104,6 +108,12 @@ public class SqliteMoodRepository implements MoodRepository {
         });
     }
 
+    /**
+     * Преобразует результат SQL запроса в список записей настроения
+     * @param rs результат выполнения SQL-запроса
+     * @return неизменяемый список записей настроения
+     * @throws SQLException если произошла ошибка чтения результата запроса
+     */
     private List<MoodEntry> readEntries(ResultSet rs) throws SQLException {
         List<MoodEntry> entries = new ArrayList<>();
         while (rs.next()) {
