@@ -279,17 +279,9 @@ class SessionCoordinatorTest {
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
     }
 
-    /**
-     * Проверяет, что неподдерживаемый тип сессии приводит к исключению.
-     */
     @Test
     void testHandleUnsupportedSessionTypeThrows() {
-        UserSession unsupportedSession = new UserSession() {
-            @Override
-            public UUID userId() {
-                return SessionCoordinatorTest.this.userId;
-            }
-        };
+        UserSession unsupportedSession = () -> SessionCoordinatorTest.this.userId;
         sessionStore.save(unsupportedSession);
 
         IllegalStateException exception = Assertions.assertThrows(
@@ -297,8 +289,9 @@ class SessionCoordinatorTest {
                 () -> coordinator.handle(userId, "7")
         );
 
-        Assertions.assertTrue(
-                exception.getMessage().startsWith("Неподдерживаемый тип сессии:")
+        Assertions.assertEquals(
+                "Неподдерживаемый тип сессии: " + unsupportedSession.getClass().getName(),
+                exception.getMessage()
         );
     }
 
