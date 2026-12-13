@@ -25,15 +25,15 @@ public class InMemorySessionStore implements SessionStore{
 
 
     @Override
-    public Optional<UserSession> findById(UUID userId) {
+    public Optional<DialogState> findById(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        return Optional.ofNullable(sessions.get(userId));
+        //TODO
     }
 
     @Override
-    public Optional<UserSession> remove(UUID userId) {
+    public Optional<DialogState> remove(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        return Optional.ofNullable(sessions.remove(userId));
+        //TODO
     }
 
     @Override

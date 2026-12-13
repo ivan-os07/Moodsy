@@ -24,7 +24,7 @@ public interface SessionStore {
      * @return сессия пользователя или пустой Optional, если диалог не запущен
      * @throws NullPointerException если userId равен null
      */
-    Optional<UserSession> findById(UUID userId);
+    Optional<DialogState> findById(UUID userId);
 
     /**
      * Удаляет открытую сессию пользователя.
@@ -33,7 +33,7 @@ public interface SessionStore {
      * @return удалённая сессия или пустой Optional, если удалять было нечего
      * @throws NullPointerException если userId равен null
      */
-    Optional<UserSession> remove(UUID userId);
+    Optional<DialogState> remove(UUID userId);
 
     /**
      * Проверяет есть сессия у пользователя

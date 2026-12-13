@@ -84,10 +84,10 @@ class DiscordMessageTextTest {
      */
     @Test
     void testEmojiIsNotCutInHalf() {
-        List<String> parts = discordMessageText.split("😀".repeat(5), 3);
+        List<String> parts = discordMessageText.split("\uD83C\uDFCE\uFE0F".repeat(5), 3);
 
         Assertions.assertEquals(
-                List.of("😀", "😀", "😀", "😀", "😀"),
+                List.of("\uD83C\uDFCE\uFE0F", "\uD83C\uDFCE\uFE0F", "\uD83C\uDFCE\uFE0F", "\uD83C\uDFCE\uFE0F", "\uD83C\uDFCE\uFE0F"),
                 parts
         );
     }
