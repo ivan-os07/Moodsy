@@ -22,7 +22,6 @@ import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.AccountMerger;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
@@ -75,7 +74,7 @@ public class MoodsyBot {
         // Данные и сервисы
         this.userService = new UserService(userRepository);
 
-        LinkCodeStore linkCodeStore = new InMemoryLinkCodeStore();
+        LinkCodeStore linkCodeStore = new LinkCodeStore();
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
         SessionCoordinator sessionCoordinator =

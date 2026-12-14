@@ -17,7 +17,7 @@ import ru.urfu.service.fsm.stats.StatsSession;
 import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -89,7 +89,7 @@ class SessionCoordinatorTest {
                 new StatsKeyboard()
         );
         verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (ownerUserId, joiningUserId) -> true),
                 new VerifyKeyboardFactory()
         );
         coordinator = new SessionCoordinator(

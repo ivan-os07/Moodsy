@@ -26,7 +26,7 @@ import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -116,7 +116,7 @@ class LinkVerifyFlowFunctionalTest {
                 new StatsKeyboard()
         );
         LinkService linkService = new LinkService(
-                new InMemoryLinkCodeStore(),
+                new LinkCodeStore(),
                 new SqliteAccountMerger(database)
         );
         VerifyFsmHandler verifyFsm = new VerifyFsmHandler(

@@ -1,35 +1,35 @@
 package ru.urfu.service.link;
 
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Определяет контракт хранилища одноразовых кодов
- * для подключения дополнительных платформенных аккаунтов
+ * Реализация хранилища кода для подключения новой платформы
  */
-public interface LinkCodeStore {
+public class LinkCodeStore {
     /**
-     * Сохранение кода по id пользователя
-     *
-     * @param code        код
-     * @param ownerUserId id пользователя
-     * @return true, если код сохранён, иначе false
+     * Соответствие одноразовых кодов подключения внутренним UUID их владельцев.
      */
-    boolean putIfAbsent(UUID code, UUID ownerUserId);
+    private final Map<UUID, UUID> codeToUser = new ConcurrentHashMap<>();
 
-    /**
-     * Поиск пользователя по коду
-     *
-     * @param code код
-     * @return id пользователя, если нашли, иначе пустой Optional
-     */
-    Optional<UUID> find(UUID code);
+    public boolean putIfAbsent(UUID code, UUID ownerUserId) {
+        Objects.requireNonNull(code);
+        Objects.requireNonNull(ownerUserId);
 
-    /**
-     * Удаляет код подключения из хранилища
-     *
-     * @param code одноразовый код подключения
-     * @return true, если код существовал и был удалён, иначе false
-     */
-    boolean remove(UUID code);
+        return codeToUser.putIfAbsent(code, ownerUserId) == null;
+    }
+
+    public Optional<UUID> find(UUID code) {
+        Objects.requireNonNull(code);
+
+        return Optional.ofNullable(codeToUser.get(code));
+    }
+
+    public void remove(UUID code) {
+        Objects.requireNonNull(code);
+        codeToUser.remove(code);
+    }
 }
