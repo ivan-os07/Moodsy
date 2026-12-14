@@ -317,22 +317,7 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
         });
     }
 
-    /**
-     * Загружает пользователя и все его платформы по внутренниму UUID
-     * @param connection открытое соединение с базой
-     * @param id внутренний UUID пользователя
-     * @return найденный пользователь или пустой список
-     * @throws SQLException если произошла ошибка выполнения SQL-запроса
-     */
-    private Optional<User> loadById(Connection connection,  UUID id) throws SQLException {
 
-        try (PreparedStatement statement = connection.prepareStatement(SELECT_BY_ID)){
-            statement.setString(1, id.toString());
-            try (ResultSet rs = statement.executeQuery()) {
-                return readUser(rs);
-            }
-        }
-    }
 
     /**
      * Загружает пользователя и все его платформенные идентичности

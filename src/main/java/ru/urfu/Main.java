@@ -42,7 +42,7 @@ public class Main {
         }
         Database database;
         try {
-            database = new Database(new DatabaseConfig().getPath());
+            database = new Database();
         } catch (RepositoryException e) {
             System.err.println("Не удалось открыть базу данных" + e.getMessage());
             e.printStackTrace();

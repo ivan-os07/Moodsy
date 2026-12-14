@@ -1,15 +1,14 @@
 package ru.urfu.repository.sqlite;
 
-import org.sqlite.SQLiteConfig;
+import ru.urfu.config.DatabaseConfig;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Objects;
 import java.util.Properties;
-import java.util.UUID;
 
 /**
  * Управляет доступом к SQLite бд:
@@ -91,8 +90,7 @@ public class Database implements AutoCloseable {
      */
     private final Properties properties;
     /**
-     * Соединение, которе держит бд в памяти живой
-     * используется для in-memory базы
+     * Соединение, поддерживающее жизненный цикл базы данных
      */
     private final Connection keeper;
     /**
@@ -101,63 +99,24 @@ public class Database implements AutoCloseable {
     private volatile boolean closed;
 
     /**
-     * Открывает бд в указанном файле, создавая файл,
-     * необходимые каталоги и таблицы при необходимости
-     *
-     * @param file путь к файлу базы данных
-     * @throws NullPointerException если file равен null
-     * @throws RepositoryException  если не удалось подготовить базу
-     */
-    public Database(Path file) {
-        this(file, false);
-    }
-
-    /**
-     * Создает изолированную бд в оперативной памяти
-     * (для тестов)
-     * Данные хранятся до вызова {@link #close()}
+     * Создает базу данных на основании конфигурации приложения.
      *
      * @throws RepositoryException если не удалось подготовить базу
      */
     public Database() {
-        this(null, true);
-    }
+        DatabaseConfig config = new DatabaseConfig();
 
-    /**
-     * Создает бд с указанными настройками
-     */
-    private Database(Path file, boolean inMemory) {
-        if (inMemory) {
-            url = "jdbc:sqlite:file:moodsy" + UUID.randomUUID()
-                    + "?mode=memory&cache=shared";
-            properties = baseConfig().toProperties();
+        url = config.getUrl();
+        properties = config.getSQLiteConfig().toProperties();
 
-        } else {
-            Path absolute = Objects.requireNonNull(file, "file не может быть null")
-                    .toAbsolutePath();
-            try {
-                Path parent = absolute.getParent();
-                if (parent != null) {
-                    Files.createDirectories(parent);
-                }
-            } catch (IOException e) {
-                throw new RepositoryException(
-                        "Не удалось создать каталог для базы данных: " + file, e
-                );
-            }
-            url = "jdbc:sqlite:" + absolute;
-            properties = fileConfig().toProperties();
-        }
         try {
-            keeper = inMemory
-                    ? DriverManager.getConnection(url, properties)
-                    : null;
-
+            keeper = DriverManager.getConnection(url, properties);
         } catch (SQLException e) {
             throw new RepositoryException(
-                    "Не удалось открыть базу данных в памяти", e
+                    "Не удалось открыть базу данных", e
             );
         }
+
         try {
             initSchema();
         } catch (RuntimeException e) {
@@ -171,14 +130,27 @@ public class Database implements AutoCloseable {
         if (closed) {
             return;
         }
+
         closed = true;
-        if (keeper == null) {
-            return;
-        }
+
         try {
             keeper.close();
         } catch (SQLException e) {
-            throw new RepositoryException("Не удалось закрыть базу данных", e);
+            throw new RepositoryException(
+                    "Не удалось закрыть базу данных", e
+            );
+        }
+    }
+    /**
+     * Закрывает соединение при ошибке инициализации базы данных.
+     *
+     * @param exception исходное исключение
+     */
+    private void closeKeeperAfterFailure(RuntimeException exception) {
+        try {
+            keeper.close();
+        } catch (SQLException closeException) {
+            exception.addSuppressed(closeException);
         }
     }
 
@@ -233,7 +205,7 @@ public class Database implements AutoCloseable {
      * @throws SQLException          если не удалось открыть соединение
      * @throws IllegalStateException если бд уже закрыта
      */
-    private synchronized Connection openConnection() throws SQLException {
+    private Connection openConnection() throws SQLException {
         if (closed) {
             throw new IllegalStateException("База данных уже закрыта");
         }
@@ -256,47 +228,7 @@ public class Database implements AutoCloseable {
         }
     }
 
-    /**
-     * Создает базовую конфигурацию SQLite
-     */
-    private SQLiteConfig baseConfig() {
-        SQLiteConfig config = new SQLiteConfig();
-        config.enforceForeignKeys(true);
-        config.setBusyTimeout(5000);
-        /* Транзакция сразу берет блокировку записи,
-         поэтому "прочитал - записал" не падает из-за гонки
 
-         */
-        config.setTransactionMode(
-                SQLiteConfig.TransactionMode.IMMEDIATE
-        );
-        return config;
-    }
-
-    /**
-     * Создает конфигурацию файловой бд
-     */
-    private SQLiteConfig fileConfig() {
-        SQLiteConfig config = baseConfig();
-        config.setJournalMode(SQLiteConfig.JournalMode.WAL);
-        config.setSynchronous(SQLiteConfig.SynchronousMode.NORMAL);
-        return config;
-
-    }
-
-    /**
-     * Закрывает соединение при ошибке инициализации бд
-     */
-    private void closeKeeperAfterFailure(RuntimeException exception) {
-        if (keeper == null) {
-            return;
-        }
-        try {
-            keeper.close();
-        } catch (SQLException closeException) {
-            //
-        }
-    }
 
     /**
      * Пытается откатить транзакцию, не заменяя исходное исключение
