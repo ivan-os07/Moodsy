@@ -79,7 +79,7 @@ class LinkCommandTest {
                 "Ваш код для подключения платформы: " + code,
                 response.text()
         );
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertEquals(userId, linkCodeStore.find(code).orElseThrow());
     }
 
@@ -107,7 +107,7 @@ class LinkCommandTest {
         BotResponse response = command.execute(userId, new String[]{"лишний"});
 
         Assertions.assertEquals(ARGS_ERROR, response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertTrue(linkCodeStore.find(code).isEmpty());
     }
 

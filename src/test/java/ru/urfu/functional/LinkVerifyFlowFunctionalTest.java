@@ -198,7 +198,7 @@ class LinkVerifyFlowFunctionalTest {
         BotResponse invalid = dispatcher.handle(joiningId, "не-код");
 
         Assertions.assertEquals(CODE_ERROR, invalid.text());
-        Assertions.assertTrue(invalid.keyboard().isPresent());
+        Assertions.assertNotNull(invalid.keyboard());
 
         BotResponse exit = dispatcher.handle(joiningId, "/exit_verify");
 

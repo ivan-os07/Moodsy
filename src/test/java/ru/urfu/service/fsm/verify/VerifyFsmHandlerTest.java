@@ -112,7 +112,7 @@ class VerifyFsmHandlerTest {
         StepTransition transition = handler.start(joiningId);
 
         Assertions.assertEquals(CODE_WAIT, transition.response().text());
-        Assertions.assertTrue(transition.response().keyboard().isEmpty());
+        Assertions.assertNull(transition.response().keyboard());
 
         UserSession session = transition.nextSession().orElseThrow();
 
@@ -133,7 +133,7 @@ class VerifyFsmHandlerTest {
         );
 
         Assertions.assertEquals(SUCCESS_MESSAGE, transition.response().text());
-        Assertions.assertTrue(transition.response().keyboard().isEmpty());
+        Assertions.assertNull(transition.response().keyboard());
         Assertions.assertTrue(transition.nextSession().isEmpty());
         Assertions.assertTrue(linkCodeStore.find(code).isEmpty());
     }
@@ -158,7 +158,7 @@ class VerifyFsmHandlerTest {
             );
 
             Assertions.assertEquals(CODE_ERROR, transition.response().text());
-            Assertions.assertTrue(transition.response().keyboard().isPresent());
+            Assertions.assertNotNull(transition.response().keyboard());
             Assertions.assertInstanceOf(
                     VerifySession.class,
                     transition.nextSession().orElseThrow()
@@ -177,7 +177,7 @@ class VerifyFsmHandlerTest {
         );
 
         Assertions.assertEquals(CODE_ERROR, transition.response().text());
-        Assertions.assertTrue(transition.response().keyboard().isPresent());
+        Assertions.assertNotNull(transition.response().keyboard());
         Assertions.assertTrue(transition.nextSession().isPresent());
     }
 
@@ -194,7 +194,7 @@ class VerifyFsmHandlerTest {
         );
 
         Assertions.assertEquals(SELF_LINK_ERROR, transition.response().text());
-        Assertions.assertTrue(transition.response().keyboard().isPresent());
+        Assertions.assertNotNull(transition.response().keyboard());
         Assertions.assertTrue(transition.nextSession().isPresent());
         Assertions.assertEquals(joiningId, linkCodeStore.find(code).orElseThrow());
     }
@@ -214,7 +214,7 @@ class VerifyFsmHandlerTest {
         );
 
         Assertions.assertEquals(CONFLICT_ERROR, transition.response().text());
-        Assertions.assertTrue(transition.response().keyboard().isPresent());
+        Assertions.assertNotNull(transition.response().keyboard());
         Assertions.assertTrue(transition.nextSession().isPresent());
         Assertions.assertEquals(ownerId, linkCodeStore.find(code).orElseThrow());
     }

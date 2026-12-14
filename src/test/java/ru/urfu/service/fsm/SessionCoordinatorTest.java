@@ -109,7 +109,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.start(userId, DialogType.CHECKIN);
 
         Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -128,7 +128,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.start(userId, DialogType.STATS);
 
         Assertions.assertEquals("Выберите период статистики:", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -166,7 +166,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.handle(userId, "не-код");
 
         Assertions.assertEquals("Ошибка неверный код", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
     }
 
@@ -209,7 +209,8 @@ class SessionCoordinatorTest {
         Assertions.assertEquals("""
                 Выберете сферу из предложенных:
                 Дела, Общение, Здоровье, Отдых
-                """, response.text());
+                """, response.text()
+        );
 
         CheckinSession session = (CheckinSession) sessionStore.findById(userId).orElseThrow();
 
@@ -245,7 +246,8 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.handle(userId, "/reject");
 
         Assertions.assertEquals("Сессия завершена без сохранения отметки",
-                response.text());
+                response.text()
+        );
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
     }
@@ -335,12 +337,7 @@ class SessionCoordinatorTest {
      */
     @Test
     void testHandleUnsupportedSessionTypeThrows() {
-        UserSession unsupportedSession = new UserSession() {
-            @Override
-            public UUID userId() {
-                return SessionCoordinatorTest.this.userId;
-            }
-        };
+        UserSession unsupportedSession = () -> SessionCoordinatorTest.this.userId;
         sessionStore.save(unsupportedSession);
 
         IllegalStateException exception = Assertions.assertThrows(
@@ -348,8 +345,9 @@ class SessionCoordinatorTest {
                 () -> coordinator.handle(userId, "7")
         );
 
-        Assertions.assertTrue(
-                exception.getMessage().startsWith("Неподдерживаемый тип сессии:")
+        Assertions.assertEquals(
+                "Неподдерживаемый тип сессии: " + unsupportedSession.getClass().getName(),
+                exception.getMessage()
         );
     }
 
