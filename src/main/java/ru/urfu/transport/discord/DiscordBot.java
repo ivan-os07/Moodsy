@@ -17,11 +17,10 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.requests.restaction.WebhookMessageCreateAction;
+import ru.urfu.BotComposition;
 import ru.urfu.application.BotResponse;
-import ru.urfu.commands.CommandDispatcher;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
-import ru.urfu.service.UserService;
 
 import java.util.*;
 
@@ -36,13 +35,9 @@ public class DiscordBot extends ListenerAdapter {
      */
     private static final String ARGS_OPTION = "args";
     /**
-     * Диспетчер для маршрутизации команд
+     * Собранные компоненты ядра бота.
      */
-    private final CommandDispatcher commandDispatcher;
-    /**
-     * Сервис поиска и создания внутренних пользователей
-     */
-    private final UserService userService;
+    private final BotComposition composition;
     /**
      *
      */
@@ -58,20 +53,15 @@ public class DiscordBot extends ListenerAdapter {
     private JDA jda;
 
     /**
-     * Создает бота
-     * @param commandDispatcher диспетчер для обработки команд
-     * @param userService сервис для создания и поиска внутренних пользователей
-     * @throws NullPointerException если любой из аргументов null
+     * Создаёт Discord-бота с переданной композицией сервисов.
+     *
+     * @param composition собранные компоненты ядра бота
+     * @throws NullPointerException если {@code composition} равен {@code null}
      */
-    public DiscordBot(
-            CommandDispatcher commandDispatcher,
-            UserService userService) {
-        this.commandDispatcher = Objects.requireNonNull(
-                commandDispatcher, "commandDispatcher не может быть null"
+    public DiscordBot(BotComposition composition) {
+        this.composition = Objects.requireNonNull(
+                composition, "composition не может быть null"
         );
-        this.userService = Objects.requireNonNull(userService, "userService не может быть null");
-
-
     }
 
     /**
@@ -235,9 +225,8 @@ public class DiscordBot extends ListenerAdapter {
      */
     private BotResponse handle(String discordUserId, String text) {
         PlatformIdentity identity = new PlatformIdentity(PlatformType.DISCORD, discordUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
-        return commandDispatcher.handle(userId, text);
-
+        UUID userId = composition.getUserService().getOrCreateUserId(identity);
+        return composition.getDispatcher().handle(userId, text);
     }
 
     /**

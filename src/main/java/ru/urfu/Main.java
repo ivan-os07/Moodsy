@@ -65,8 +65,7 @@ public class Main {
             try {
                 if (dcConfig.getBotToken().isPresent()) {
                     try {
-                        discordBot = new DiscordBot(composition.getDispatcher(),
-                                composition.getUserService());
+                        discordBot = new DiscordBot(composition);
                         discordBot.start(dcConfig.getBotToken().get());
                     } catch (Exception e) {
                         System.err.println("Не удалось запустить discord бота");
@@ -79,8 +78,7 @@ public class Main {
                 // Использование try-with-resources гарантирует корректное закрытие ресурсов бота
                 try (TelegramBot telegramBot = new TelegramBot(
                         tgConfig.getBotToken(),
-                        composition.getDispatcher(),
-                        composition.getUserService()
+                        composition
                 )) {
                     telegramBot.start();
                 }

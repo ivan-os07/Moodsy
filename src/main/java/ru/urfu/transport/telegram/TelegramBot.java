@@ -13,14 +13,14 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
+import ru.urfu.BotComposition;
 import ru.urfu.application.BotResponse;
-import ru.urfu.commands.CommandDispatcher;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
-import ru.urfu.service.UserService;
 
 /**
  * Класс, реализующий Telegram-бота.
@@ -33,35 +33,29 @@ public class TelegramBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
 
     /**
-     * Диспетчер для маршрутизации команд.
-     */
-    private final CommandDispatcher dispatcher;
-
-    /**
      * Токен для доступа к Telegram API.
      */
     private final String botToken;
     /**
-     * Сервис поиска, создания и связывания пользователей с аккаунтами платформ
+     * Собранные компоненты ядра бота.
      */
-    private final UserService userService;
+    private final BotComposition composition;
     /**
      * Сборка inline-клавиатур
      */
     private final TelegramKeyboardFactory keyboardFactory;
 
     /**
-     * Инициализирует бота с заданным токеном.
+     * Инициализирует бота с заданным токеном и композицией сервисов.
      *
      * @param botToken    токен для доступа к Telegram API
-     * @param dispatcher  диспетчер для обработки команд
-     * @param userService сервис для создания и поиска внутренних пользователей
+     * @param composition собранные компоненты ядра бота
+     * @throws NullPointerException если {@code botToken} или {@code composition} равны {@code null}
      */
-    public TelegramBot(String botToken, CommandDispatcher dispatcher, UserService userService) {
-        this.telegramClient = new OkHttpTelegramClient(botToken);
-        this.botToken = botToken;
-        this.dispatcher = dispatcher;
-        this.userService = userService;
+    public TelegramBot(String botToken, BotComposition composition) {
+        this.botToken = Objects.requireNonNull(botToken, "botToken не может быть null");
+        this.composition = Objects.requireNonNull(composition, "composition не может быть null");
+        this.telegramClient = new OkHttpTelegramClient(this.botToken);
         this.keyboardFactory = new TelegramKeyboardFactory();
     }
 
@@ -101,9 +95,9 @@ public class TelegramBot implements LongPollingUpdateConsumer {
 
         String platformUserId = String.valueOf(message.getFrom().getId());
         PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
+        UUID userId = composition.getUserService().getOrCreateUserId(identity);
 
-        BotResponse response = dispatcher.handle(userId, message.getText());
+        BotResponse response = composition.getDispatcher().handle(userId, message.getText());
         SendMessage sendMessage = new SendMessage(chatId, response.text());
 
         if (response.keyboard() != null) {
@@ -131,9 +125,9 @@ public class TelegramBot implements LongPollingUpdateConsumer {
         Integer messageId = callbackQuery.getMessage().getMessageId();
         String platformUserId = String.valueOf(callbackQuery.getFrom().getId());
         PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
+        UUID userId = composition.getUserService().getOrCreateUserId(identity);
         String callbackData = callbackQuery.getData();
-        BotResponse response = dispatcher.handle(userId, callbackData);
+        BotResponse response = composition.getDispatcher().handle(userId, callbackData);
 
         InlineKeyboardMarkup keyboard = response.keyboard() != null
                 ? keyboardFactory.createKeyboard(response.keyboard())
