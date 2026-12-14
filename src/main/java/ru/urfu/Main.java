@@ -32,6 +32,7 @@ public class Main {
             tgConfig = new TelegramConfig();
         } catch (IllegalStateException e) {
             System.err.println(e.getMessage());
+            e.printStackTrace();
             return;
         }
         DiscordConfig dcConfig;
@@ -39,6 +40,7 @@ public class Main {
             dcConfig = new DiscordConfig();
         } catch (IllegalStateException e) {
             System.err.println(e.getMessage());
+            e.printStackTrace();
             return;
         }
         Database database;
