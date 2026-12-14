@@ -74,7 +74,7 @@ public class BotComposition {
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
         SessionCoordinator sessionCoordinator =
-                getSessionCoordinator(moodRepository, moscowClock, linkService);
+                createSessionCoordinator(moodRepository, moscowClock, linkService);
 
         // Команды
         CommandRegistry registry = new CommandRegistry();
@@ -100,7 +100,7 @@ public class BotComposition {
      * @param linkService    сервис привязки новой платформы
      * @return координатор диалоговых сессий
      */
-    private SessionCoordinator getSessionCoordinator(
+    private SessionCoordinator createSessionCoordinator(
             MoodRepository moodRepository,
             Clock moscowClock,
             LinkService linkService
