@@ -18,6 +18,7 @@ import java.util.Properties;
  * для SQLite это дешево)
  */
 public class Database implements AutoCloseable {
+
     /**
      * Запросы создания схемы
      */
