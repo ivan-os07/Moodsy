@@ -121,7 +121,7 @@ class VerifyCommandTest {
         BotResponse response = command.execute(userId, new String[0]);
 
         Assertions.assertEquals(CODE_WAIT, response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -150,7 +150,7 @@ class VerifyCommandTest {
         BotResponse response = command.execute(userId, new String[]{"код"});
 
         Assertions.assertEquals(ARGS_ERROR, response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
 

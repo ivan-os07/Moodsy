@@ -70,7 +70,7 @@ class CheckinFsmHandlerTest {
                 "Введите оценку от 1 до 10",
                 result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertNotNull(result.response().keyboard());
 
         CheckinSession session = (CheckinSession) result.nextSession().orElseThrow();
 
@@ -249,7 +249,7 @@ class CheckinFsmHandlerTest {
         StepTransition result = send("/approve");
 
         Assertions.assertEquals("✅ Запись сохранена.", result.response().text());
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isEmpty());
 
         // Проверяем, что запись появилась в репозитории

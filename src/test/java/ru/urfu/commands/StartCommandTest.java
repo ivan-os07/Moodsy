@@ -55,6 +55,6 @@ class StartCommandTest {
         );
 
         Assertions.assertEquals("Добро пожаловать!", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertNull(result.keyboard());
     }
 }
