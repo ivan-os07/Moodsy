@@ -12,25 +12,15 @@ import java.util.UUID;
 /**
  * Координатор FSM.
  * Владеет хранилищем,
- * сам управляет стартом/перезаписью/глобальной отменой,
+ * сам управляет стартом и перезаписью сессий,
  * маршрутизирует ввод в нужный сценарий по типу сессии
  */
 public class SessionCoordinator {
 
     /**
-     * Команда /exit
-     */
-    private static final String CMD_EXIT = "/exit";
-
-    /**
      * Текст отсутствия активного диалога
      */
     private static final String NO_SESSION = "Активного диалога нет.";
-
-    /**
-     * Текст отмены диалога
-     */
-    private static final String CANCELLED = "Диалог отменён.";
 
     /**
      * Хранилище открытых сессий диалогов.
@@ -114,10 +104,6 @@ public class SessionCoordinator {
         }
 
         String normalized = text == null ? "" : text.trim();
-        if (CMD_EXIT.equalsIgnoreCase(normalized)) {
-            sessionStore.remove(userId);
-            return new BotResponse(CANCELLED);
-        }
 
         StepTransition transition = switch (current.get()) {
             case CheckinSession session -> checkinFsm.handle(session, normalized);

@@ -253,21 +253,6 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что /exit отменяет активный диалог независимо от регистра
-     * и пробелов по краям.
-     */
-    @Test
-    void testHandleExitCancelsSession() {
-        coordinator.start(userId, DialogType.CHECKIN);
-
-        BotResponse response = coordinator.handle(userId, "  /EXIT  ");
-
-        Assertions.assertEquals("Диалог отменён.", response.text());
-        Assertions.assertFalse(coordinator.hasActiveSession(userId));
-        Assertions.assertTrue(sessionStore.findById(userId).isEmpty());
-    }
-
-    /**
      * Проверяет, что сессии разных пользователей не влияют друг на друга.
      */
     @Test

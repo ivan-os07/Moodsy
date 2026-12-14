@@ -191,4 +191,29 @@ class CommandDispatcherTest {
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(anotherUserId));
     }
+
+    /**
+     * Проверяет, что /exit при активной сессии отменяет диалог
+     * независимо от регистра и пробелов по краям.
+     */
+    @Test
+    void testHandle_exitWithActiveSession_cancelsSession() {
+        dispatcher.handle(USER_ID, "/checkin");
+
+        BotResponse response = dispatcher.handle(USER_ID, "  /EXIT  ");
+
+        Assertions.assertEquals("Диалог отменён.", response.text());
+        Assertions.assertNull(response.keyboard());
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+    }
+
+    /**
+     * Проверяет, что /exit без активной сессии считается неизвестной командой.
+     */
+    @Test
+    void testHandle_exitWithoutSession_returnsUnknownCommand() {
+        BotResponse response = dispatcher.handle(USER_ID, "/exit");
+
+        Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
+    }
 }
