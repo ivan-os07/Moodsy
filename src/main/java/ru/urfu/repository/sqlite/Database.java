@@ -41,6 +41,22 @@ public class Database implements AutoCloseable {
             """
                     CREATE INDEX IF NOT EXISTS idx_user_links_owner
                     ON user_links (owner_user_id)
+                    """,
+            """
+                    CREATE VIEW IF NOT EXISTS user_groups AS
+                    WITH RECURSIVE tree(member_id, root_id) AS (
+                        SELECT u.id, u.id
+                        FROM users u
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM user_links l
+                            WHERE l.linked_user_id = u.id
+                        )
+                        UNION ALL
+                        SELECT l.linked_user_id, t.root_id
+                        FROM user_links l
+                        JOIN tree t ON l.owner_user_id = t.member_id
+                    )
+                    SELECT member_id, root_id FROM tree
                     """, """
                     CREATE TABLE IF NOT EXISTS platform_identities (
                         platform TEXT NOT NULL,
@@ -52,7 +68,7 @@ public class Database implements AutoCloseable {
                     """,
             """
                     CREATE TABLE IF NOT EXISTS mood_entries (
-                        id INTEGER PRIMARY KEY,
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
                         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                         created_at TEXT NOT NULL,
                         score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
@@ -210,7 +226,6 @@ public class Database implements AutoCloseable {
         }
     }
 
-
     /**
      * Открывает новое соединение с бд
      *
@@ -294,4 +309,3 @@ public class Database implements AutoCloseable {
         }
     }
 }
-

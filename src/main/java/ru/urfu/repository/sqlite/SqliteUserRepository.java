@@ -139,9 +139,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
                 SELECT id
                 FROM users
                 WHERE id = ?
-            
+
                 UNION
-            
+
                 SELECT links.owner_user_id
                 FROM user_links links
                 JOIN ancestors a ON links.linked_user_id = a.id
@@ -159,9 +159,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             group_users(id) AS (
                 SELECT id
                 FROM root
-            
+
                 UNION
-            
+
                 SELECT links.linked_user_id
                 FROM user_links links
                 JOIN group_users g ON links.owner_user_id = g.id
@@ -211,26 +211,6 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             JOIN platform_identities p ON p.user_id = g.id
             WHERE p.platform = ?
             LIMIT 1
-            """;
-    /**
-     * Запрос переноса записей настроения всех участников группы на корень.
-     * Параметры: корень группы (откуда строится группа), новый user_id (корень).
-     */
-    private static final String MOVE_GROUP_MOOD_ENTRIES = """
-            WITH RECURSIVE group_users(id) AS (
-                SELECT id
-                FROM users
-                WHERE id = ?
-
-                UNION
-
-                SELECT links.linked_user_id
-                FROM user_links links
-                JOIN group_users g ON links.owner_user_id = g.id
-            )
-            UPDATE mood_entries
-            SET user_id = ?
-            WHERE user_id IN (SELECT id FROM group_users)
             """;
     /**
      * Запрос для создания связи между двумя пользователями.
@@ -332,8 +312,6 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             }
 
             insertUserLink(connection, joiningRoot, ownerRoot);
-            // Записи читаются по корню группы, поэтому переносим их на него
-            moveMoodEntriesToRoot(connection, ownerRoot);
 
             return true;
         });
@@ -467,25 +445,6 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
         )) {
             statement.setString(1, joiningRoot.toString());
             statement.setString(2, ownerRoot.toString());
-            statement.executeUpdate();
-        }
-    }
-
-    /**
-     * Переносит записи настроения всех участников группы на корневого
-     * пользователя, чтобы после слияния история оставалась доступной
-     * (записи читаются по UUID корня).
-     *
-     * @param connection открытое соединение с базой данных
-     * @param rootId     UUID корня группы
-     * @throws SQLException если произошла ошибка выполнения SQL-запроса
-     */
-    private void moveMoodEntriesToRoot(Connection connection, UUID rootId) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                MOVE_GROUP_MOOD_ENTRIES
-        )) {
-            statement.setString(1, rootId.toString());
-            statement.setString(2, rootId.toString());
             statement.executeUpdate();
         }
     }
