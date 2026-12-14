@@ -5,7 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.service.link.AccountMerger;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.util.UUID;
@@ -34,7 +34,7 @@ class LinkCommandTest {
     /**
      * Хранилище выданных кодов.
      */
-    private InMemoryLinkCodeStore linkCodeStore;
+    private LinkCodeStore linkCodeStore;
 
     /**
      * Тестируемая команда.
@@ -49,7 +49,7 @@ class LinkCommandTest {
     void setUp() {
         userId = UUID.fromString("00000000-0000-0000-0000-000000000101");
         code = UUID.fromString("00000000-0000-0000-0000-000000000201");
-        linkCodeStore = new InMemoryLinkCodeStore();
+        linkCodeStore = new LinkCodeStore();
         AccountMerger accountMerger = (ownerUserId, joiningUserId) -> true;
         LinkService linkService = new LinkService(linkCodeStore, accountMerger, () -> code);
         command = new LinkCommand(linkService);

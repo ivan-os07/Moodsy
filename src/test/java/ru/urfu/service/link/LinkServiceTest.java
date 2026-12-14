@@ -18,7 +18,7 @@ class LinkServiceTest {
     /**
      * Хранилище одноразовых кодов.
      */
-    private InMemoryLinkCodeStore linkCodeStore;
+    private LinkCodeStore linkCodeStore;
 
     /**
      * Идентификатор владельца кода.
@@ -40,7 +40,7 @@ class LinkServiceTest {
      */
     @BeforeEach
     void setUp() {
-        linkCodeStore = new InMemoryLinkCodeStore();
+        linkCodeStore = new LinkCodeStore();
         ownerId = UUID.fromString("00000000-0000-0000-0000-000000000501");
         joiningId = UUID.fromString("00000000-0000-0000-0000-000000000502");
         code = UUID.fromString("00000000-0000-0000-0000-000000000601");

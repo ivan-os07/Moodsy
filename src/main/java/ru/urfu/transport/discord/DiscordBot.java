@@ -17,7 +17,7 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.requests.restaction.WebhookMessageCreateAction;
-import ru.urfu.BotComposition;
+import ru.urfu.MoodsyBot;
 import ru.urfu.application.BotResponse;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
@@ -35,9 +35,9 @@ public class DiscordBot extends ListenerAdapter {
      */
     private static final String ARGS_OPTION = "args";
     /**
-     * Собранные компоненты ядра бота.
+     * Точка входа ядра бота для обработки запросов.
      */
-    private final BotComposition composition;
+    private final MoodsyBot bot;
     /**
      *
      */
@@ -53,15 +53,13 @@ public class DiscordBot extends ListenerAdapter {
     private JDA jda;
 
     /**
-     * Создаёт Discord-бота с переданной композицией сервисов.
+     * Создаёт Discord-бота с переданным ядром обработки запросов.
      *
-     * @param composition собранные компоненты ядра бота
-     * @throws NullPointerException если {@code composition} равен {@code null}
+     * @param bot точка входа ядра бота
+     * @throws NullPointerException если {@code bot} равен {@code null}
      */
-    public DiscordBot(BotComposition composition) {
-        this.composition = Objects.requireNonNull(
-                composition, "composition не может быть null"
-        );
+    public DiscordBot(MoodsyBot bot) {
+        this.bot = Objects.requireNonNull(bot, "bot не может быть null");
     }
 
     /**
@@ -225,8 +223,7 @@ public class DiscordBot extends ListenerAdapter {
      */
     private BotResponse handle(String discordUserId, String text) {
         PlatformIdentity identity = new PlatformIdentity(PlatformType.DISCORD, discordUserId);
-        UUID userId = composition.getUserService().getOrCreateUserId(identity);
-        return composition.getDispatcher().handle(userId, text);
+        return bot.handle(identity, text);
     }
 
     /**

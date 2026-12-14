@@ -15,7 +15,7 @@ import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -72,7 +72,7 @@ class CommandDispatcherTest {
                 new StatsKeyboard()
         );
         VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (ownerUserId, joiningUserId) -> true),
                 new VerifyKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
@@ -190,5 +190,30 @@ class CommandDispatcherTest {
 
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(anotherUserId));
+    }
+
+    /**
+     * Проверяет, что /exit при активной сессии отменяет диалог
+     * независимо от регистра и пробелов по краям.
+     */
+    @Test
+    void testHandle_exitWithActiveSession_cancelsSession() {
+        dispatcher.handle(USER_ID, "/checkin");
+
+        BotResponse response = dispatcher.handle(USER_ID, "  /EXIT  ");
+
+        Assertions.assertEquals("Диалог отменён.", response.text());
+        Assertions.assertNull(response.keyboard());
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+    }
+
+    /**
+     * Проверяет, что /exit без активной сессии считается неизвестной командой.
+     */
+    @Test
+    void testHandle_exitWithoutSession_returnsUnknownCommand() {
+        BotResponse response = dispatcher.handle(USER_ID, "/exit");
+
+        Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
     }
 }

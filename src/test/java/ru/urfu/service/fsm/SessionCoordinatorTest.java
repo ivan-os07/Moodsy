@@ -17,7 +17,7 @@ import ru.urfu.service.fsm.stats.StatsSession;
 import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -89,7 +89,7 @@ class SessionCoordinatorTest {
                 new StatsKeyboard()
         );
         verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (ownerUserId, joiningUserId) -> true),
                 new VerifyKeyboardFactory()
         );
         coordinator = new SessionCoordinator(
@@ -250,21 +250,6 @@ class SessionCoordinatorTest {
         );
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
-    }
-
-    /**
-     * Проверяет, что /exit отменяет активный диалог независимо от регистра
-     * и пробелов по краям.
-     */
-    @Test
-    void testHandleExitCancelsSession() {
-        coordinator.start(userId, DialogType.CHECKIN);
-
-        BotResponse response = coordinator.handle(userId, "  /EXIT  ");
-
-        Assertions.assertEquals("Диалог отменён.", response.text());
-        Assertions.assertFalse(coordinator.hasActiveSession(userId));
-        Assertions.assertTrue(sessionStore.findById(userId).isEmpty());
     }
 
     /**

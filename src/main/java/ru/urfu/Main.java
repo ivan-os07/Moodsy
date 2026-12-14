@@ -54,7 +54,7 @@ public class Main {
 
         try (database) {
             // время мск UTC+3
-            BotComposition composition = new BotComposition(
+            MoodsyBot bot = new MoodsyBot(
                     Clock.system(ZoneOffset.ofHours(3)),
                     new SqliteMoodRepository(database),
                     userRepository,
@@ -64,7 +64,7 @@ public class Main {
             try {
                 if (dcConfig.getBotToken().isPresent()) {
                     try {
-                        discordBot = new DiscordBot(composition);
+                        discordBot = new DiscordBot(bot);
                         discordBot.start(dcConfig.getBotToken().get());
                     } catch (Exception e) {
                         System.err.println("Не удалось запустить discord бота");
@@ -77,7 +77,7 @@ public class Main {
                 // Использование try-with-resources гарантирует корректное закрытие ресурсов бота
                 try (TelegramBot telegramBot = new TelegramBot(
                         tgConfig.getBotToken(),
-                        composition
+                        bot
                 )) {
                     telegramBot.start();
                 }
