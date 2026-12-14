@@ -156,7 +156,7 @@ public class StatsCommandTest {
                 "Выберите период статистики:",
                 response.text()
         );
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
 
@@ -172,7 +172,7 @@ public class StatsCommandTest {
                 "❌ Команда /stats вызывается без параметров",
                 response.text()
         );
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
 

@@ -109,7 +109,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.start(userId, DialogType.CHECKIN);
 
         Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -128,7 +128,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.start(userId, DialogType.STATS);
 
         Assertions.assertEquals("Выберите период статистики:", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -166,7 +166,7 @@ class SessionCoordinatorTest {
         BotResponse response = coordinator.handle(userId, "не-код");
 
         Assertions.assertEquals("Ошибка неверный код", response.text());
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
     }
 

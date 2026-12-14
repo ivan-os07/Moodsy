@@ -13,7 +13,6 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
@@ -107,8 +106,9 @@ public class TelegramBot implements LongPollingUpdateConsumer {
         BotResponse response = dispatcher.handle(userId, message.getText());
         SendMessage sendMessage = new SendMessage(chatId, response.text());
 
-        response.keyboard().map(keyboardFactory::createKeyboard)
-                .ifPresent(sendMessage::setReplyMarkup);
+        if (response.keyboard() != null) {
+            sendMessage.setReplyMarkup(keyboardFactory.createKeyboard(response.keyboard()));
+        }
 
 
         telegramClient.execute(sendMessage);
@@ -135,8 +135,9 @@ public class TelegramBot implements LongPollingUpdateConsumer {
         String callbackData = callbackQuery.getData();
         BotResponse response = dispatcher.handle(userId, callbackData);
 
-        Optional<InlineKeyboardMarkup> keyboard =
-                response.keyboard().map(keyboardFactory::createKeyboard);
+        InlineKeyboardMarkup keyboard = response.keyboard() != null
+                ? keyboardFactory.createKeyboard(response.keyboard())
+                : keyboardFactory.createEmptyKeyboard();
 
         EditMessageText editMessage = new EditMessageText(
                 chatId,
@@ -145,7 +146,7 @@ public class TelegramBot implements LongPollingUpdateConsumer {
                 response.text(),
                 null,
                 null,
-                keyboard.orElseGet(keyboardFactory::createEmptyKeyboard),
+                keyboard,
                 null,
                 null,
                 null,

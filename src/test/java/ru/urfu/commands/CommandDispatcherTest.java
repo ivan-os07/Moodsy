@@ -100,7 +100,7 @@ class CommandDispatcherTest {
         BotResponse response = dispatcher.handle(USER_ID, "/test");
 
         Assertions.assertEquals("answer test", response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertEquals(USER_ID, fakeCommand.getLastUserId());
         Assertions.assertEquals(1, fakeCommand.getCallCount());
     }
@@ -172,7 +172,7 @@ class CommandDispatcherTest {
         BotResponse response = dispatcher.handle(USER_ID, "week");
         Assertions.assertEquals("Записей нет, используйте /checkin", response.text()
         );
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
     }
 

@@ -118,9 +118,7 @@ public class DiscordBot extends ListenerAdapter {
                         messageText.MAX_LENGTH
                 );
 
-                List<ActionRow> rows = response.keyboard()
-                        .map(keyboardFactory::createRows)
-                        .orElse(List.of());
+                List<ActionRow> rows = createKeyboardRows(response);
 
                 hook.editOriginal(parts.get(0))
                         .setComponents(parts.size() == 1 ? rows : List.of())
@@ -148,9 +146,7 @@ public class DiscordBot extends ListenerAdapter {
                         event.getComponentId()
                 );
 
-                List<ActionRow> rows = response.keyboard()
-                        .map(keyboardFactory::createRows)
-                        .orElse(List.of());
+                List<ActionRow> rows = createKeyboardRows(response);
 
                 hook.editOriginal(messageText.truncate(response.text()))
                         .setComponents(rows)
@@ -182,8 +178,7 @@ public class DiscordBot extends ListenerAdapter {
                     text);
             List<String> parts = messageText.split(response.text(),
                     messageText.MAX_LENGTH);
-            List<ActionRow> rows =
-                    response.keyboard().map(keyboardFactory::createRows).orElse(List.of());
+            List<ActionRow> rows = createKeyboardRows(response);
 
             for (int i = 0; i < parts.size(); i++) {
                 MessageCreateAction message = event.getChannel().sendMessage(parts.get(i));
@@ -256,5 +251,17 @@ public class DiscordBot extends ListenerAdapter {
             }
             message.queue();
         }
+    }
+
+    /**
+     * Преобразует клавиатуру ответа в строки кнопок Discord.
+     *
+     * @param response ответ ядра бота
+     * @return список строк кнопок или пустой список, если клавиатура не задана
+     */
+    private List<ActionRow> createKeyboardRows(BotResponse response) {
+        return response.keyboard() != null
+                ? keyboardFactory.createRows(response.keyboard())
+                : List.of();
     }
 }
