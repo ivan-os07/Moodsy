@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.service.fsm.StepTransition;
 import ru.urfu.service.fsm.UserSession;
 import ru.urfu.service.link.AccountMerger;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.util.UUID;
@@ -55,7 +55,7 @@ class VerifyFsmHandlerTest {
     /**
      * Хранилище одноразовых кодов.
      */
-    private InMemoryLinkCodeStore linkCodeStore;
+    private LinkCodeStore linkCodeStore;
 
     /**
      * Идентификатор владельца кода.
@@ -82,7 +82,7 @@ class VerifyFsmHandlerTest {
      */
     @BeforeEach
     void setUp() {
-        linkCodeStore = new InMemoryLinkCodeStore();
+        linkCodeStore = new LinkCodeStore();
         ownerId = UUID.fromString("00000000-0000-0000-0000-000000000301");
         joiningId = UUID.fromString("00000000-0000-0000-0000-000000000302");
         code = UUID.fromString("00000000-0000-0000-0000-000000000401");

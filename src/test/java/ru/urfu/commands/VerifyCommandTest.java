@@ -18,7 +18,7 @@ import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.AccountMerger;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -89,7 +89,7 @@ class VerifyCommandTest {
         );
         AccountMerger accountMerger = (ownerUserId, joiningUserId) -> true;
         VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), accountMerger),
+                new LinkService(new LinkCodeStore(), accountMerger),
                 new VerifyKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
