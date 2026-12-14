@@ -52,7 +52,7 @@ public class Database implements AutoCloseable {
                     """,
             """
                     CREATE TABLE IF NOT EXISTS mood_entries (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        id INTEGER PRIMARY KEY,
                         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                         created_at TEXT NOT NULL,
                         score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 10),
