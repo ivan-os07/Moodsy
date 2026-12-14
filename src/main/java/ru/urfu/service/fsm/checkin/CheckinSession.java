@@ -1,7 +1,6 @@
 package ru.urfu.service.fsm.checkin;
 
 import ru.urfu.model.Sphere;
-import ru.urfu.service.fsm.UserSession;
 
 import java.util.Objects;
 import java.util.UUID;

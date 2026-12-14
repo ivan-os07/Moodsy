@@ -4,43 +4,44 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Контракт сущности, которая хранит сессии всех пользователей.
- * Позволяет нескольким пользователям проходить какой-либо сценарий FSM одновременно.
- * Сессии не сохраняются между перезапусками бота.
+ * Контракт хранилища активных состояний диалогов всех пользователей.
+ * Позволяет нескольким пользователям проходить сценарии FSM одновременно.
+ * Состояния не сохраняются между перезапусками бота.
  */
 public interface SessionStore {
     /**
-     * Сохраняет сессию пользователя, заменяя предыдущую сессию этого же пользователя.
-     *
-     * @param session сессия диалога
-     * @throws NullPointerException если session равен null
-     */
-    void save(UserSession session);
-
-    /**
-     * Возвращает открытую сессию пользователя.
+     * Сохраняет текущее состояние пользователя, заменяя предыдущее.
      *
      * @param userId идентификатор пользователя
-     * @return сессия пользователя или пустой Optional, если диалог не запущен
-     * @throws NullPointerException если userId равен null
+     * @param state  новое текущее состояние диалога
+     * @throws NullPointerException если {@code userId} или {@code state} равны {@code null}
+     */
+    void save(UUID userId, DialogState state);
+
+    /**
+     * Возвращает текущее состояние диалога пользователя.
+     *
+     * @param userId идентификатор пользователя
+     * @return состояние пользователя или пустой {@link Optional}, если диалог не запущен
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     Optional<DialogState> findById(UUID userId);
 
     /**
-     * Удаляет открытую сессию пользователя.
+     * Удаляет текущее состояние диалога пользователя.
      *
      * @param userId идентификатор пользователя
-     * @return удалённая сессия или пустой Optional, если удалять было нечего
-     * @throws NullPointerException если userId равен null
+     * @return удалённое состояние или пустой {@link Optional}, если удалять было нечего
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     Optional<DialogState> remove(UUID userId);
 
     /**
-     * Проверяет есть сессия у пользователя
+     * Проверяет, есть ли у пользователя активный диалог.
      *
      * @param userId идентификатор пользователя
-     * @return true, если сессия существует, иначе false
-     * @throws NullPointerException если userId равен null
+     * @return {@code true}, если состояние существует, иначе {@code false}
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     boolean hasSession(UUID userId);
 }

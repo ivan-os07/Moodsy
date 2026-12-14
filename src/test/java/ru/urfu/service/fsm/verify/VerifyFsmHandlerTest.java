@@ -3,8 +3,6 @@ package ru.urfu.service.fsm.verify;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.service.fsm.StepTransition;
-import ru.urfu.service.fsm.UserSession;
 import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.InMemoryLinkCodeStore;
 import ru.urfu.service.link.LinkService;

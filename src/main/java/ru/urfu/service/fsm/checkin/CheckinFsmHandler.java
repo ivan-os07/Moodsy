@@ -4,8 +4,6 @@ import ru.urfu.application.BotResponse;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.MoodRepository;
-import ru.urfu.service.fsm.FsmHandler;
-import ru.urfu.service.fsm.StepTransition;
 
 import java.time.Clock;
 import java.time.LocalDateTime;

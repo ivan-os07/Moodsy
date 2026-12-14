@@ -8,40 +8,40 @@ import java.util.UUID;
 
 /**
  * Координатор FSM.
- * Владеет хранилищем,
- * сам управляет стартом/перезаписью/глобальной отменой,
- * маршрутизирует ввод в нужный сценарий по типу сессии
+ * Не знает о конкретных сценариях и шагах: находит входное состояние по типу диалога
+ * или текущее состояние пользователя и делегирует ему обработку через {@link DialogState}.
+ * Переходы между состояниями и закрытие диалога выполняют сами состояния
+ * (кроме глобальной отмены {@code /exit}).
  */
 public class SessionCoordinator {
 
     /**
-     * Команда /exit
+     * Команда глобальной отмены диалога.
      */
     private static final String CMD_EXIT = "/exit";
 
     /**
-     * Текст отсутствия активного диалога
+     * Текст отсутствия активного диалога.
      */
     private static final String NO_SESSION = "Активного диалога нет.";
 
     /**
-     * Текст отмены диалога
+     * Текст отмены диалога.
      */
     private static final String CANCELLED = "Диалог отменён.";
 
     /**
-     * Хранилище открытых сессий диалогов.
+     * Хранилище текущих состояний диалогов.
      */
     private final SessionStore sessionStore;
+
     /**
-     * Входные сценарии диалогов, поиск по типу диалога
-     *
+     * Входные состояния сценариев, поиск по типу диалога.
      */
     private final Map<DialogType, DialogState> entryStates;
 
-
     /**
-     * Создаёт сервис координатора.
+     * Создаёт координатор диалогов.
      *
      * @param sessionStore хранилище активных состояний
      * @param entryStates  входные состояния сценариев по типам диалогов
@@ -56,33 +56,46 @@ public class SessionCoordinator {
     }
 
     /**
-     * Запускает диалог указанного типа.
-     * Если у пользователя уже была открыта другая сессия, она перезаписывается.
+     * Запускает диалог указанного типа: делегирует входному состоянию сценария
+     * тот же вызов {@link DialogState#handle(UUID, String)}, что и на любом другом шаге.
+     * Сохранение (в том числе перезапись прошлой сессии) выполняет само состояние.
      *
      * @param userId     идентификатор пользователя
      * @param dialogType тип запускаемого диалога
      * @return ответ первого шага диалога
-     * @throws NullPointerException если {@code userId} или {@code dialogType} равны {@code null}
+     * @throws NullPointerException  если {@code userId} или {@code dialogType} равны {@code null}
+     * @throws IllegalStateException если для типа диалога не зарегистрировано входное состояние
      */
     public BotResponse start(UUID userId, DialogType dialogType) {
         Objects.requireNonNull(userId, "userId не может быть null");
         Objects.requireNonNull(dialogType, "dialogType не может быть null");
-        //TODO
+        DialogState entryState = entryStates.get(dialogType);
+        if (entryState == null) {
+            throw new IllegalStateException("Не зарегистрировано входное состояние для диалога: " + dialogType);
+        }
+        return entryState.handle(userId, "");
     }
 
-
     /**
-     * Обрабатывает ввод пользователя в рамках его активной сессии.
+     * Обрабатывает ввод пользователя в рамках его активного диалога.
      *
      * @param userId идентификатор пользователя
      * @param text   текст сообщения или значение нажатой кнопки
-     * @return ответ на текущий шаг диалога
-     * @throws NullPointerException  если {@code userId} равен {@code null}
-     * @throws IllegalStateException если неподдерживаемый тип сессии
+     * @return ответ текущего состояния либо сообщение об отсутствии диалога
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     public BotResponse handle(UUID userId, String text) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        //TODO
+        DialogState currentState = sessionStore.findById(userId).orElse(null);
+        if (currentState == null) {
+            return new BotResponse(NO_SESSION);
+        }
+        String normalizedText = text == null ? "" : text.trim();
+        if (CMD_EXIT.equalsIgnoreCase(normalizedText)) {
+            sessionStore.remove(userId);
+            return new BotResponse(CANCELLED);
+        }
+        return currentState.handle(userId, normalizedText);
     }
 
     /**
@@ -94,7 +107,7 @@ public class SessionCoordinator {
      */
     public boolean hasActiveSession(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        //TODO
+        return sessionStore.hasSession(userId);
     }
 
     /**
@@ -107,5 +120,4 @@ public class SessionCoordinator {
         Objects.requireNonNull(userId, "userId не может быть null");
         sessionStore.remove(userId);
     }
-
 }
