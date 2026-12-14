@@ -12,7 +12,6 @@ import ru.urfu.model.PlatformType;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.inmemory.InMemoryUserRepository;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
 import ru.urfu.repository.sqlite.SqliteMoodRepository;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 

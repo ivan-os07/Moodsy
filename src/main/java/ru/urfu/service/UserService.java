@@ -40,14 +40,5 @@ public class UserService {
         return userRepository.getOrCreate(identity).getId();
     }
 
-    /**
-     * Привязывает дополнительный аккаунт с платформы к существующему пользователю
-     *
-     * @param userId   внутренний UUID пользователя, к которому добавляется новый аккаунт
-     * @param identity аккаунт внешней платформы
-     * @return пользователь с обновленным списком идентичностей
-     */
-    public User linkPlatform(UUID userId, PlatformIdentity identity) {
-        return userRepository.addPlatformIdentity(userId, identity);
-    }
+
 }

@@ -22,12 +22,25 @@ public class Database implements AutoCloseable {
     /**
      * Запросы создания схемы
      */
-    private final List<String> schema = List.of(
+    private final List<String> CREATE_SCHEMA_QUERIES = List.of(
             """
                         CREATE TABLE IF NOT EXISTS users (
                         id TEXT PRIMARY KEY,
                         created_at TEXT NOT NULL
                         )
+                    """,
+            """
+                    CREATE TABLE IF NOT EXISTS user_links (
+                        linked_user_id TEXT PRIMARY KEY
+                            REFERENCES users(id) ON DELETE CASCADE,
+                        owner_user_id TEXT NOT NULL
+                            REFERENCES users(id) ON DELETE CASCADE,
+                        CHECK (linked_user_id != owner_user_id)
+                    )
+                    """,
+            """
+                    CREATE INDEX IF NOT EXISTS idx_user_links_owner
+                    ON user_links (owner_user_id)
                     """, """
                     CREATE TABLE IF NOT EXISTS platform_identities (
                         platform TEXT NOT NULL,
@@ -197,27 +210,6 @@ public class Database implements AutoCloseable {
         }
     }
 
-    /**
-     * Проверяет, существует ли пользователь с указанным
-     * внутренним идентификатором
-     *
-     * @param connection открытое соединение
-     * @param userId     внутренний идентификатор пользователя
-     * @return true, если существует
-     * @throws SQLException при ошибке SQL
-     */
-    boolean userExists(Connection connection, UUID userId)
-            throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT 1 FROM users WHERE id = ?"
-        )) {
-            statement.setString(1, userId.toString());
-            try (ResultSet resultSet = statement.executeQuery()) {
-                return resultSet.next();
-
-            }
-        }
-    }
 
     /**
      * Открывает новое соединение с бд
@@ -241,7 +233,7 @@ public class Database implements AutoCloseable {
     private void initSchema() {
         try (Connection connection = openConnection();
              Statement statement = connection.createStatement()) {
-            for (String sql : schema) {
+            for (String sql : CREATE_SCHEMA_QUERIES) {
                 statement.execute(sql);
             }
         } catch (SQLException e) {

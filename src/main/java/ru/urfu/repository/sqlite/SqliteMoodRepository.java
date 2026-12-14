@@ -46,9 +46,6 @@ public class SqliteMoodRepository implements MoodRepository {
         Objects.requireNonNull(entry, "entry не может null");
 
         database.inTransaction(connection -> {
-            if (!database.userExists(connection, userId)) {
-                throw new IllegalArgumentException("Пользователь не найден: " + userId);
-            }
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO mood_entries "
                             + "(user_id, created_at, score, sphere, note) "

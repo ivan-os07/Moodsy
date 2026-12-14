@@ -14,7 +14,6 @@ import ru.urfu.model.PlatformType;
 import ru.urfu.model.User;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
