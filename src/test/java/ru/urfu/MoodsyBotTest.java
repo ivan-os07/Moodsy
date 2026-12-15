@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.FieldSource;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
+
 import ru.urfu.repository.sqlite.SqliteMoodRepository;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 
@@ -70,15 +70,15 @@ class MoodsyBotTest {
     @BeforeEach
     void setUp() {
         database = new Database();
-
+        SqliteUserRepository userRepository = new SqliteUserRepository(database);
         bot = new MoodsyBot(
                 Clock.fixed(
                         Instant.parse("2026-01-01T12:00:00Z"),
                         ZoneOffset.UTC
                 ),
                 new SqliteMoodRepository(database),
-                new SqliteUserRepository(database),
-                new SqliteAccountMerger(database)
+                userRepository,
+                userRepository
         );
     }
 

@@ -219,13 +219,13 @@ class SqliteMoodRepositoryTest {
     void testSaveForUnknownUserFails() {
         UUID unknownUserId = UUID.randomUUID();
 
-        IllegalArgumentException exception = Assertions.assertThrows(
-                IllegalArgumentException.class,
+        RepositoryException exception = Assertions.assertThrows(
+                RepositoryException.class,
                 () -> repository.save(unknownUserId, testEntry(1, 5))
         );
 
         Assertions.assertEquals(
-                "Пользователь не найден: " + unknownUserId,
+                "Ошибка записи в базу данных",
                 exception.getMessage()
         );
     }
