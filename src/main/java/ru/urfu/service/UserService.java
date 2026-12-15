@@ -1,7 +1,6 @@
 package ru.urfu.service;
 
 import ru.urfu.model.PlatformIdentity;
-import ru.urfu.model.User;
 import ru.urfu.repository.UserRepository;
 
 import java.util.Objects;

@@ -50,7 +50,7 @@ class LinkCommandTest {
         userId = UUID.fromString("00000000-0000-0000-0000-000000000101");
         code = UUID.fromString("00000000-0000-0000-0000-000000000201");
         linkCodeStore = new LinkCodeStore();
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> true;
+        AccountMerger accountMerger = (_, _) -> true;
         LinkService linkService = new LinkService(linkCodeStore, accountMerger, () -> code);
         command = new LinkCommand(linkService);
     }

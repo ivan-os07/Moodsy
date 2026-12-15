@@ -68,7 +68,7 @@ public class StatsCommandTest {
                 new CheckinKeyboardFactory()
         );
         VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new LinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (_, _) -> true),
                 new VerifyKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
