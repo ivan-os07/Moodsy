@@ -85,16 +85,7 @@ class SqliteUserRepositoryTest {
         );
     }
 
-    /**
-     * Тестируем проверку существования пользователя.
-     */
-    @Test
-    void testUserExists() {
-        User user = repository.getOrCreate(telegram);
 
-        Assertions.assertTrue(repository.userExists(user.getId()));
-        Assertions.assertFalse(repository.userExists(UUID.randomUUID()));
-    }
 
     /**
      * Тестируем отклонение null вместо обязательных аргументов.
@@ -119,14 +110,6 @@ class SqliteUserRepositoryTest {
                 getOrCreateException.getMessage()
         );
 
-        NullPointerException userExistsException = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> repository.userExists(null)
-        );
-        Assertions.assertEquals(
-                "userId не может быть null",
-                userExistsException.getMessage()
-        );
     }
 
     /**

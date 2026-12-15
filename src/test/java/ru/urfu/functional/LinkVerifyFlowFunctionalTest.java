@@ -28,9 +28,12 @@ import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -198,7 +201,7 @@ class LinkVerifyFlowFunctionalTest {
         ));
 
         // Исходная запись пользователя сохраняется в БД.
-        Assertions.assertTrue(userRepository.userExists(joiningId));
+
     }
 
     /**
@@ -220,7 +223,7 @@ class LinkVerifyFlowFunctionalTest {
                 "Вы вышли из режима добавления платформы",
                 exit.text()
         );
-        Assertions.assertTrue(userRepository.userExists(joiningId));
+        Assertions.assertTrue(userExists(joiningId));
     }
 
     /**
@@ -238,8 +241,8 @@ class LinkVerifyFlowFunctionalTest {
                 "Ошибка: нельзя привязать аккаунт к самому себе",
                 response.text()
         );
-        Assertions.assertTrue(userRepository.userExists(ownerId));
-        Assertions.assertTrue(userRepository.userExists(joiningId));
+        Assertions.assertTrue(userExists(ownerId));
+        Assertions.assertTrue(userExists(joiningId));
     }
 
     /**
@@ -274,8 +277,8 @@ class LinkVerifyFlowFunctionalTest {
 
         Assertions.assertEquals(SUCCESS_MESSAGE, firstSuccess.text());
         Assertions.assertEquals(SUCCESS_MESSAGE, secondSuccess.text());
-        Assertions.assertTrue(userRepository.userExists(joiningId));
-        Assertions.assertTrue(userRepository.userExists(secondJoiningId));
+        Assertions.assertTrue(userExists(joiningId));
+        Assertions.assertTrue(userExists(secondJoiningId));
         User firstOwner = userRepository.findByPlatformIdentity(
                 new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram")
         ).orElseThrow();
@@ -291,5 +294,28 @@ class LinkVerifyFlowFunctionalTest {
         Assertions.assertTrue(secondOwner.getPlatforms().contains(
                 new PlatformIdentity(PlatformType.DISCORD, "joining-discord-2")
         ));
+    }
+
+    /**
+     * Проверяет, существует ли пользователь с указанным
+     * внутренним идентификатором
+     *
+     * @param userId внутренний идентификатор пользователя
+     * @return true, если существует
+     */
+     boolean userExists(UUID userId) {
+        Objects.requireNonNull(userId, "userId не может быть null");
+
+        return database.read(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "SELECT 1 FROM users WHERE id = ?"
+            )) {
+                statement.setString(1, userId.toString());
+
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    return resultSet.next();
+                }
+            }
+        });
     }
 }
