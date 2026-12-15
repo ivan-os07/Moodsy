@@ -5,6 +5,7 @@ import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.SessionCoordinator;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -44,6 +45,6 @@ public class CheckinCommand implements BotCommand {
         if (args != null && args.length > 0) {
             return new BotResponse("❌ Команда /checkin вызывается без параметров.");
         }
-        return sessionCoordinator.start(userId, DialogType.CHECKIN);
+        return sessionCoordinator.handle(userId,"",  DialogType.CHECKIN);
     }
 }
