@@ -152,28 +152,6 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
         this.database = Objects.requireNonNull(database, "database не может быть null");
     }
 
-    /**
-     * Проверяет, существует ли пользователь с указанным
-     * внутренним идентификатором
-     *
-     * @param userId внутренний идентификатор пользователя
-     * @return true, если существует
-     */
-    public boolean userExists(UUID userId) {
-        Objects.requireNonNull(userId, "userId не может быть null");
-
-        return database.read(connection -> {
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT 1 FROM users WHERE id = ?"
-            )) {
-                statement.setString(1, userId.toString());
-
-                try (ResultSet resultSet = statement.executeQuery()) {
-                    return resultSet.next();
-                }
-            }
-        });
-    }
 
     @Override
     public Optional<User> findByPlatformIdentity(PlatformIdentity identity) {

@@ -87,7 +87,7 @@ class DatabaseTest {
             );
 
             Assertions.assertEquals("сбой после вставки", exception.getMessage());
-            Assertions.assertFalse(users.userExists(userId));
+
 
             int count = database.read(connection -> {
                 try (Statement statement = connection.createStatement();
