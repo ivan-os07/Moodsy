@@ -5,20 +5,18 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.FsmHandler;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.SessionStore;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.checkin.CheckinSession;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
-import ru.urfu.service.fsm.stats.StatsSession;
-import ru.urfu.service.fsm.verify.VerifyFsmHandler;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.InMemoryLinkCodeStore;
 import ru.urfu.service.link.LinkCodeStore;
@@ -26,6 +24,7 @@ import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -107,34 +106,32 @@ public class BotComposition {
     ) {
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
 
-        // FSM: единое хранилище, сценарии и координатор
+        //FSM: единое хранилище, входные состояния сценариев и координатор
         SessionStore sessionStore = new InMemorySessionStore();
-        CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
 
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        moscowClock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        analyticsService,
+                        moscowClock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
+        );
 
-        FsmHandler<CheckinSession> checkinFsm = new CheckinFsmHandler(
-                moodRepository,
-                moscowClock,
-                checkinKeyboardFactory
-        );
-        FsmHandler<StatsSession> statsFsm = new StatsFsmHandler(
-                moodRepository,
-                analyticsService,
-                moscowClock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
-
-        FsmHandler<VerifySession> verifyFsm = new VerifyFsmHandler(
-                linkService, new VerifyKeyboardFactory()
-        );
-
-        return new SessionCoordinator(
-                sessionStore,
-                checkinFsm,
-                statsFsm,
-                verifyFsm
-        );
+        return new SessionCoordinator(sessionStore, entryStates);
     }
 
 

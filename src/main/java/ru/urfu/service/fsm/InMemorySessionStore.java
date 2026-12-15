@@ -5,40 +5,38 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-
 /**
- * Хранилище сессий в оперативной памяти.
+ * Хранилище состояний диалогов в оперативной памяти.
  * Потокобезопасная коллекция позволяет вести диалоги разных пользователей параллельно.
  */
-public class InMemorySessionStore implements SessionStore{
+public class InMemorySessionStore implements SessionStore {
     /**
-     * Открытые сессии диалогов, разделённые по идентификаторам пользователей.
+     * Текущие состояния диалогов, разделённые по идентификаторам пользователей.
      */
-    private final ConcurrentHashMap<UUID, UserSession> sessions = new ConcurrentHashMap<>();
-
-
-    @Override
-    public void save(UserSession session) {
-        Objects.requireNonNull(session, "session не может быть null");
-        sessions.put(session.userId(), session);
-    }
-
+    private final ConcurrentHashMap<UUID, DialogState> states = new ConcurrentHashMap<>();
 
     @Override
-    public Optional<UserSession> findById(UUID userId) {
+    public void save(UUID userId, DialogState state) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        return Optional.ofNullable(sessions.get(userId));
+        Objects.requireNonNull(state, "state не может быть null");
+        states.put(userId, state);
     }
 
     @Override
-    public Optional<UserSession> remove(UUID userId) {
+    public Optional<DialogState> findById(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        return Optional.ofNullable(sessions.remove(userId));
+        return Optional.ofNullable(states.get(userId));
+    }
+
+    @Override
+    public Optional<DialogState> remove(UUID userId) {
+        Objects.requireNonNull(userId, "userId не может быть null");
+        return Optional.ofNullable(states.remove(userId));
     }
 
     @Override
     public boolean hasSession(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
-        return sessions.containsKey(userId);
+        return states.containsKey(userId);
     }
 }

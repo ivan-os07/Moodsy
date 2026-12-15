@@ -11,12 +11,8 @@ import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.checkin.CheckinStep;
 import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsFsmHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
-import ru.urfu.service.fsm.stats.StatsSession;
-import ru.urfu.service.fsm.verify.VerifyFsmHandler;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.InMemoryLinkCodeStore;
 import ru.urfu.service.link.LinkService;
 

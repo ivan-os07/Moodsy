@@ -1,133 +1,101 @@
 package ru.urfu.service.fsm;
 
 import ru.urfu.application.BotResponse;
-import ru.urfu.service.fsm.checkin.CheckinSession;
-import ru.urfu.service.fsm.stats.StatsSession;
-import ru.urfu.service.fsm.verify.VerifySession;
 
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Координатор FSM.
- * Владеет хранилищем,
- * сам управляет стартом/перезаписью/глобальной отменой,
- * маршрутизирует ввод в нужный сценарий по типу сессии
+ * Не знает о конкретных сценариях и шагах: находит входное состояние по типу диалога
+ * или текущее состояние пользователя и делегирует ему обработку через {@link DialogState}.
+ * Переходы между состояниями и закрытие диалога выполняют сами состояния
+ * (кроме глобальной отмены {@code /exit}).
  */
 public class SessionCoordinator {
 
     /**
-     * Команда /exit
+     * Команда глобальной отмены диалога.
      */
     private static final String CMD_EXIT = "/exit";
 
     /**
-     * Текст отсутствия активного диалога
+     * Текст отсутствия активного диалога.
      */
     private static final String NO_SESSION = "Активного диалога нет.";
 
     /**
-     * Текст отмены диалога
+     * Текст отмены диалога.
      */
     private static final String CANCELLED = "Диалог отменён.";
 
     /**
-     * Хранилище открытых сессий диалогов.
+     * Хранилище текущих состояний диалогов.
      */
     private final SessionStore sessionStore;
 
     /**
-     * Сервис чекина.
+     * Входные состояния сценариев, поиск по типу диалога.
      */
-    private final FsmHandler<CheckinSession> checkinFsm;
+    private final Map<DialogType, DialogState> entryStates;
 
     /**
-     * Сервис статистики.
-     */
-    private final FsmHandler<StatsSession> statsFsm;
-
-    /**
-     * Сервис добавления новой платформы.
-     */
-    private final FsmHandler<VerifySession> verifyFsm;
-
-
-    /**
-     * Создаёт сервис координатора.
+     * Создаёт координатор диалогов.
      *
-     * @param sessionStore хранилище открытых сессий
-     * @param checkinFsm   сервис чекина
-     * @param statsFsm     сервис статистики
-     * @param verifyFsm    сервис добавления новой платформы.
+     * @param sessionStore хранилище активных состояний
+     * @param entryStates  входные состояния сценариев по типам диалогов
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
     public SessionCoordinator(
             SessionStore sessionStore,
-            FsmHandler<CheckinSession> checkinFsm,
-            FsmHandler<StatsSession> statsFsm,
-            FsmHandler<VerifySession> verifyFsm
+            Map<DialogType, DialogState> entryStates
     ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
-        this.checkinFsm = Objects.requireNonNull(checkinFsm, "checkinFsm не может быть null");
-        this.statsFsm = Objects.requireNonNull(statsFsm, "statsFsm не может быть null");
-        this.verifyFsm = Objects.requireNonNull(verifyFsm, "verifyFsm не может быть null");
+        this.entryStates = Map.copyOf(Objects.requireNonNull(entryStates, "entryStates не может быть null"));
     }
 
     /**
-     * Запускает диалог указанного типа.
-     * Если у пользователя уже была открыта другая сессия, она перезаписывается.
+     * Запускает диалог указанного типа: делегирует входному состоянию сценария
+     * тот же вызов {@link DialogState#handle(UUID, String)}, что и на любом другом шаге.
+     * Сохранение (в том числе перезапись прошлой сессии) выполняет само состояние.
      *
      * @param userId     идентификатор пользователя
      * @param dialogType тип запускаемого диалога
      * @return ответ первого шага диалога
-     * @throws NullPointerException если {@code userId} или {@code dialogType} равны {@code null}
+     * @throws NullPointerException  если {@code userId} или {@code dialogType} равны {@code null}
+     * @throws IllegalStateException если для типа диалога не зарегистрировано входное состояние
      */
     public BotResponse start(UUID userId, DialogType dialogType) {
         Objects.requireNonNull(userId, "userId не может быть null");
         Objects.requireNonNull(dialogType, "dialogType не может быть null");
-
-        StepTransition transition = switch (dialogType) {
-            case CHECKIN -> checkinFsm.start(userId);
-            case STATS -> statsFsm.start(userId);
-            case VERIFY -> verifyFsm.start(userId);
-        };
-        return applyTransition(userId, transition);
+        DialogState entryState = entryStates.get(dialogType);
+        if (entryState == null) {
+            throw new IllegalStateException("Не зарегистрировано входное состояние для диалога: " + dialogType);
+        }
+        return entryState.handle(userId, "");
     }
 
-
     /**
-     * Обрабатывает ввод пользователя в рамках его активной сессии.
+     * Обрабатывает ввод пользователя в рамках его активного диалога.
      *
      * @param userId идентификатор пользователя
      * @param text   текст сообщения или значение нажатой кнопки
-     * @return ответ на текущий шаг диалога
-     * @throws NullPointerException  если {@code userId} равен {@code null}
-     * @throws IllegalStateException если неподдерживаемый тип сессии
+     * @return ответ текущего состояния либо сообщение об отсутствии диалога
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     public BotResponse handle(UUID userId, String text) {
         Objects.requireNonNull(userId, "userId не может быть null");
-
-        Optional<UserSession> current = sessionStore.findById(userId);
-        if (current.isEmpty()) {
+        DialogState currentState = sessionStore.findById(userId).orElse(null);
+        if (currentState == null) {
             return new BotResponse(NO_SESSION);
         }
-
-        String normalized = text == null ? "" : text.trim();
-        if (CMD_EXIT.equalsIgnoreCase(normalized)) {
+        String normalizedText = text == null ? "" : text.trim();
+        if (CMD_EXIT.equalsIgnoreCase(normalizedText)) {
             sessionStore.remove(userId);
             return new BotResponse(CANCELLED);
         }
-
-        StepTransition transition = switch (current.get()) {
-            case CheckinSession session -> checkinFsm.handle(session, normalized);
-            case StatsSession session -> statsFsm.handle(session, normalized);
-            case VerifySession session -> verifyFsm.handle(session, normalized);
-            default -> throw new IllegalStateException(
-                    "Неподдерживаемый тип сессии: " + current.get().getClass().getName()
-            );
-        };
-        return applyTransition(userId, transition);
+        return currentState.handle(userId, normalizedText);
     }
 
     /**
@@ -151,22 +119,5 @@ public class SessionCoordinator {
     public void cancel(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
         sessionStore.remove(userId);
-    }
-
-    /**
-     * Применяет результат перехода к хранилищу сессий и возвращает ответ пользователю.
-     *
-     * @param userId     идентификатор пользователя
-     * @param transition результат обработки шага
-     * @return ответ пользователю
-     */
-    private BotResponse applyTransition(UUID userId, StepTransition transition) {
-        Objects.requireNonNull(transition, "transition не может быть null");
-        if (transition.nextSession().isPresent()) {
-            sessionStore.save(transition.nextSession().get());
-        } else {
-            sessionStore.remove(userId);
-        }
-        return transition.response();
     }
 }
