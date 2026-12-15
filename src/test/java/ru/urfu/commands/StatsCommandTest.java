@@ -9,7 +9,7 @@ import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.DialogState;
 import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
@@ -40,7 +40,7 @@ public class StatsCommandTest {
     /**
      * Координатор диалоговых сессий.
      */
-    private SessionCoordinator sessionCoordinator;
+    private SessionService sessionService;
 
     /**
      * Идентификатор тестового пользователя.
@@ -81,8 +81,8 @@ public class StatsCommandTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
-        command = new StatsCommand(sessionCoordinator);
+        sessionService = new SessionService(sessionStore, entryStates);
+        command = new StatsCommand(sessionService);
     }
 
     /**
@@ -115,7 +115,7 @@ public class StatsCommandTest {
                 "Выберите период статистики:",
                 result.text()
         );
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -129,7 +129,7 @@ public class StatsCommandTest {
                 "Выберите период статистики:",
                 result.text()
         );
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -147,7 +147,7 @@ public class StatsCommandTest {
                 expected,
                 command.execute(userId, new String[]{"month"}).text()
         );
-        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -162,7 +162,7 @@ public class StatsCommandTest {
                 response.text()
         );
         Assertions.assertNotNull(response.keyboard());
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -178,7 +178,7 @@ public class StatsCommandTest {
                 response.text()
         );
         Assertions.assertNull(response.keyboard());
-        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -193,7 +193,7 @@ public class StatsCommandTest {
                 "❌ Команда /stats вызывается без параметров",
                 response.text()
         );
-        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -204,6 +204,6 @@ public class StatsCommandTest {
         command.execute(userId, new String[0]);
         command.execute(userId, new String[0]);
 
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
     }
 }

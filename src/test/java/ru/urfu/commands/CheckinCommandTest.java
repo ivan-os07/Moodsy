@@ -9,7 +9,7 @@ import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.DialogState;
 import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
@@ -45,7 +45,7 @@ class CheckinCommandTest {
     /**
      * Координатор диалоговых сессий.
      */
-    private SessionCoordinator sessionCoordinator;
+    private SessionService sessionService;
 
     /**
      * Репозиторий записей настроения.
@@ -87,8 +87,8 @@ class CheckinCommandTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
-        command = new CheckinCommand(sessionCoordinator);
+        sessionService = new SessionService(sessionStore, entryStates);
+        command = new CheckinCommand(sessionService);
     }
 
     /**
@@ -99,7 +99,7 @@ class CheckinCommandTest {
         BotResponse response = command.execute(userId, new String[]{});
 
         Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
     }
 
@@ -113,7 +113,7 @@ class CheckinCommandTest {
         Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"abc"}).text());
         Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"6", "7"}).text());
 
-        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
     }
 

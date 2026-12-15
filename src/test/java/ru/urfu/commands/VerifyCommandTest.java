@@ -9,7 +9,7 @@ import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.DialogState;
 import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
@@ -58,7 +58,7 @@ class VerifyCommandTest {
     /**
      * Координатор диалоговых сессий.
      */
-    private SessionCoordinator sessionCoordinator;
+    private SessionService sessionService;
 
     /**
      * Тестируемая команда.
@@ -100,8 +100,8 @@ class VerifyCommandTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
-        command = new VerifyCommand(sessionCoordinator);
+        sessionService = new SessionService(sessionStore, entryStates);
+        command = new VerifyCommand(sessionService);
     }
 
     /**
@@ -125,7 +125,7 @@ class VerifyCommandTest {
 
         Assertions.assertEquals(CODE_WAIT, response.text());
         Assertions.assertNull(response.keyboard());
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
 
         DialogState state = sessionStore.findById(userId).orElseThrow();
 
@@ -140,7 +140,7 @@ class VerifyCommandTest {
         BotResponse response = command.execute(userId, null);
 
         Assertions.assertEquals(CODE_WAIT, response.text());
-        Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -153,7 +153,7 @@ class VerifyCommandTest {
 
         Assertions.assertEquals(ARGS_ERROR, response.text());
         Assertions.assertNull(response.keyboard());
-        Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
     }
 
     /**
@@ -167,7 +167,7 @@ class VerifyCommandTest {
         );
 
         Assertions.assertEquals(
-                "sessionCoordinator не может быть null",
+                "sessionService не может быть null",
                 exception.getMessage()
         );
     }

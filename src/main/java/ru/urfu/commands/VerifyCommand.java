@@ -2,7 +2,7 @@ package ru.urfu.commands;
 
 import ru.urfu.application.BotResponse;
 import ru.urfu.service.fsm.DialogType;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -19,16 +19,16 @@ public class VerifyCommand implements BotCommand {
     /**
      * Координатор диалоговых сессий
      */
-    private final SessionCoordinator sessionCoordinator;
+    private final SessionService sessionService;
 
     /**
      * Создает команду привязки новой платформы
      *
-     * @param sessionCoordinator координатор диалогов
+     * @param sessionService координатор диалогов
      */
-    public VerifyCommand(SessionCoordinator sessionCoordinator) {
-        this.sessionCoordinator = Objects.requireNonNull(
-                sessionCoordinator, "sessionCoordinator не может быть null");
+    public VerifyCommand(SessionService sessionService) {
+        this.sessionService = Objects.requireNonNull(
+                sessionService, "sessionService не может быть null");
     }
 
     @Override
@@ -46,6 +46,6 @@ public class VerifyCommand implements BotCommand {
         if (args != null && args.length > 0) {
             return new BotResponse(ARGS_ERROR);
         }
-        return sessionCoordinator.start(userId, DialogType.VERIFY);
+        return sessionService.handle(userId, "", DialogType.VERIFY);
     }
 }

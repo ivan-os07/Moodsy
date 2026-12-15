@@ -6,26 +6,14 @@ import ru.urfu.model.PlatformIdentity;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
-import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.DialogState;
-import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.SessionStore;
-import ru.urfu.service.fsm.checkin.CheckinEntryState;
-import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.stats.StatsEntryState;
-import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsKeyboard;
-import ru.urfu.service.fsm.verify.VerifyEntryState;
-import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -76,66 +64,27 @@ public class MoodsyBot {
         LinkCodeStore linkCodeStore = new LinkCodeStore();
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
-        SessionCoordinator sessionCoordinator =
-                createSessionCoordinator(moodRepository, moscowClock, linkService);
+        // FSM: координатор сам собирает входные состояния сценариев
+        SessionService sessionService = new SessionService(
+                new InMemorySessionStore(),
+                moodRepository,
+                moscowClock,
+                linkService
+        );
 
         // Команды
         CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
         registry.register(new HelpCommand(registry));
-        registry.register(new CheckinCommand(sessionCoordinator));
-        registry.register(new StatsCommand(sessionCoordinator));
+        registry.register(new CheckinCommand(sessionService));
+        registry.register(new StatsCommand(sessionService));
         registry.register(new HistoryCommand(moodRepository));
 
         registry.register(new LinkCommand(linkService));
-        registry.register(new VerifyCommand(sessionCoordinator));
+        registry.register(new VerifyCommand(sessionService));
 
         // Диспетчер
-        this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
-    }
-
-    /**
-     * Создаёт координатор диалоговых сессий с общим хранилищем
-     * и сервисами сценариев.
-     *
-     * @param moodRepository репозиторий записей настроения
-     * @param moscowClock    источник времени в московском часовом поясе
-     * @param linkService    сервис привязки новой платформы
-     * @return координатор диалоговых сессий
-     */
-    private SessionCoordinator createSessionCoordinator(
-            MoodRepository moodRepository,
-            Clock moscowClock,
-            LinkService linkService
-    ) {
-        MoodAnalyticsService analyticsService = new MoodAnalyticsService();
-
-        //FSM: единое хранилище, входные состояния сценариев и координатор
-        SessionStore sessionStore = new InMemorySessionStore();
-
-        Map<DialogType, DialogState> entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        moodRepository,
-                        moscowClock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        moodRepository,
-                        analyticsService,
-                        moscowClock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
-        );
-
-        return new SessionCoordinator(sessionStore, entryStates);
+        this.dispatcher = new CommandDispatcher(registry, sessionService);
     }
 
     /**

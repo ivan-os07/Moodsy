@@ -27,9 +27,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Тестирование координатора диалогов {@link SessionCoordinator}.
+ * Тестирование координатора диалогов {@link SessionService}.
  */
-class SessionCoordinatorTest {
+class SessionServiceTest {
 
     /**
      * Хранилище состояний диалогов.
@@ -49,7 +49,7 @@ class SessionCoordinatorTest {
     /**
      * Тестируемый координатор.
      */
-    private SessionCoordinator coordinator;
+    private SessionService coordinator;
 
     /**
      * Идентификатор тестового пользователя.
@@ -89,7 +89,7 @@ class SessionCoordinatorTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        coordinator = new SessionCoordinator(sessionStore, entryStates);
+        coordinator = new SessionService(sessionStore, entryStates);
         userId = UUID.randomUUID();
     }
 
@@ -302,7 +302,7 @@ class SessionCoordinatorTest {
      */
     @Test
     void testStartUnregisteredDialogTypeThrows() {
-        SessionCoordinator emptyCoordinator = new SessionCoordinator(sessionStore, Map.of());
+        SessionService emptyCoordinator = new SessionService(sessionStore, Map.of());
 
         IllegalStateException exception = Assertions.assertThrows(
                 IllegalStateException.class,
@@ -322,7 +322,7 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullSessionStore() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(null, entryStates)
+                () -> new SessionService(null, entryStates)
         );
 
         Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
@@ -335,7 +335,7 @@ class SessionCoordinatorTest {
     void testConstructorRejectsNullEntryStates() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(sessionStore, null)
+                () -> new SessionService(sessionStore, null)
         );
 
         Assertions.assertEquals("entryStates не может быть null", exception.getMessage());
