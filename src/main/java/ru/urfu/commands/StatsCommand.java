@@ -2,10 +2,9 @@ package ru.urfu.commands;
 
 import ru.urfu.application.BotResponse;
 import ru.urfu.service.fsm.DialogType;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -20,17 +19,17 @@ public class StatsCommand implements BotCommand {
     /**
      * Координатор диалоговых сессий.
      */
-    private final SessionCoordinator sessionCoordinator;
+    private final SessionService sessionService;
 
     /**
      * Создаёт команду /stats.
      *
-     * @param sessionCoordinator координатор диалоговых сессий
-     * @throws NullPointerException если {@code sessionCoordinator} равен {@code null}
+     * @param sessionService координатор диалоговых сессий
+     * @throws NullPointerException если {@code sessionService} равен {@code null}
      */
-    public StatsCommand(SessionCoordinator sessionCoordinator) {
-        this.sessionCoordinator = Objects.requireNonNull(
-                sessionCoordinator, "sessionCoordinator не может быть null");
+    public StatsCommand(SessionService sessionService) {
+        this.sessionService = Objects.requireNonNull(
+                sessionService, "sessionService не может быть null");
     }
 
     @Override
@@ -48,6 +47,6 @@ public class StatsCommand implements BotCommand {
         if (args != null && args.length > 0) {
             return new BotResponse(ARGS_ERROR);
         }
-        return sessionCoordinator.handle(userId, "", DialogType.STATS);
+        return sessionService.handle(userId, "", DialogType.STATS);
     }
 }

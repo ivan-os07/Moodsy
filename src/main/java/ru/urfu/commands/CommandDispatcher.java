@@ -1,7 +1,7 @@
 package ru.urfu.commands;
 
 import ru.urfu.application.BotResponse;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 
 import java.util.*;
 
@@ -29,21 +29,21 @@ public class CommandDispatcher {
     /**
      * Координатор диалоговых сессий.
      */
-    private final SessionCoordinator sessionCoordinator;
+    private final SessionService sessionService;
 
     /**
      * Создаёт диспетчер сообщений.
      *
      * @param registry           реестр команд
-     * @param sessionCoordinator координатор диалоговых сессий
+     * @param sessionService координатор диалоговых сессий
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public CommandDispatcher(CommandRegistry registry, SessionCoordinator sessionCoordinator) {
+    public CommandDispatcher(CommandRegistry registry, SessionService sessionService) {
         this.registry = Objects.requireNonNull(
                 registry, "registry не может быть null"
         );
-        this.sessionCoordinator = Objects.requireNonNull(
-                sessionCoordinator, "sessionCoordinator не может быть null"
+        this.sessionService = Objects.requireNonNull(
+                sessionService, "sessionService не может быть null"
         );
     }
 
@@ -65,14 +65,14 @@ public class CommandDispatcher {
         String trimmed = text.trim();
 
         // Команда /exit прерывает активную диалоговую сессию до обработки шагов FSM
-        if (CMD_EXIT.equalsIgnoreCase(trimmed) && sessionCoordinator.hasActiveSession(userId)) {
-            sessionCoordinator.cancel(userId);
+        if (CMD_EXIT.equalsIgnoreCase(trimmed) && sessionService.hasActiveSession(userId)) {
+            sessionService.cancel(userId);
             return new BotResponse(CANCELLED);
         }
 
         // Проверяем активную диалоговую сессию (до парсинга остальных команд)
-        if (sessionCoordinator.hasActiveSession(userId)) {
-            return sessionCoordinator.handle(userId, trimmed);
+        if (sessionService.hasActiveSession(userId)) {
+            return sessionService.handle(userId, trimmed);
         }
 
         // Разрезаем строку на части по регулярному выражению

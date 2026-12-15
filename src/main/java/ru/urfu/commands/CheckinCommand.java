@@ -2,10 +2,9 @@ package ru.urfu.commands;
 
 import ru.urfu.application.BotResponse;
 import ru.urfu.service.fsm.DialogType;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -17,17 +16,17 @@ public class CheckinCommand implements BotCommand {
     /**
      * Координатор диалоговых сессий.
      */
-    private final SessionCoordinator sessionCoordinator;
+    private final SessionService sessionService;
 
     /**
      * Создаёт команду /checkin.
      *
-     * @param sessionCoordinator координатор диалоговых сессий
-     * @throws NullPointerException если {@code sessionCoordinator} равен {@code null}
+     * @param sessionService координатор диалоговых сессий
+     * @throws NullPointerException если {@code sessionService} равен {@code null}
      */
-    public CheckinCommand(SessionCoordinator sessionCoordinator) {
-        this.sessionCoordinator = Objects.requireNonNull(
-                sessionCoordinator, "sessionCoordinator не может быть null");
+    public CheckinCommand(SessionService sessionService) {
+        this.sessionService = Objects.requireNonNull(
+                sessionService, "sessionService не может быть null");
     }
 
     @Override
@@ -45,6 +44,6 @@ public class CheckinCommand implements BotCommand {
         if (args != null && args.length > 0) {
             return new BotResponse("❌ Команда /checkin вызывается без параметров.");
         }
-        return sessionCoordinator.handle(userId,"",  DialogType.CHECKIN);
+        return sessionService.handle(userId,"",  DialogType.CHECKIN);
     }
 }

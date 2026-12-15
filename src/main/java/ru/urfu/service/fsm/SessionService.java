@@ -25,7 +25,7 @@ import java.util.UUID;
  * Переходы между состояниями и закрытие диалога выполняют сами состояния
  * (а принудительное закрытие доступно через {@link #cancel(UUID)}).
  */
-public class SessionCoordinator {
+public class SessionService {
 
     /**
      * Хранилище текущих состояний диалогов.
@@ -46,7 +46,7 @@ public class SessionCoordinator {
      * @param linkService    сервис привязки новой платформы
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public SessionCoordinator(
+    public SessionService(
             SessionStore sessionStore,
             MoodRepository moodRepository,
             Clock clock,

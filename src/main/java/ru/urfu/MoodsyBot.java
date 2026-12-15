@@ -7,7 +7,7 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
@@ -65,7 +65,7 @@ public class MoodsyBot {
         LinkService linkService = new LinkService(linkCodeStore, accountMerger);
 
         // FSM: координатор сам собирает входные состояния сценариев
-        SessionCoordinator sessionCoordinator = new SessionCoordinator(
+        SessionService sessionService = new SessionService(
                 new InMemorySessionStore(),
                 moodRepository,
                 moscowClock,
@@ -76,15 +76,15 @@ public class MoodsyBot {
         CommandRegistry registry = new CommandRegistry();
         registry.register(new StartCommand());
         registry.register(new HelpCommand(registry));
-        registry.register(new CheckinCommand(sessionCoordinator));
-        registry.register(new StatsCommand(sessionCoordinator));
+        registry.register(new CheckinCommand(sessionService));
+        registry.register(new StatsCommand(sessionService));
         registry.register(new HistoryCommand(moodRepository));
 
         registry.register(new LinkCommand(linkService));
-        registry.register(new VerifyCommand(sessionCoordinator));
+        registry.register(new VerifyCommand(sessionService));
 
         // Диспетчер
-        this.dispatcher = new CommandDispatcher(registry, sessionCoordinator);
+        this.dispatcher = new CommandDispatcher(registry, sessionService);
     }
 
     /**

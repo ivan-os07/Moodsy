@@ -8,10 +8,7 @@ import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.DialogState;
-import ru.urfu.service.fsm.DialogType;
-import ru.urfu.service.fsm.InMemorySessionStore;
-import ru.urfu.service.fsm.SessionCoordinator;
+import ru.urfu.service.fsm.*;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
@@ -81,13 +78,13 @@ class CheckinFlowFunctionalTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        SessionCoordinator sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
+        SessionService sessionService = new SessionService(sessionStore, entryStates);
         // Регистрируем команды в хранилище, как это делает Main
         CommandRegistry registry = new CommandRegistry();
-        registry.register(new CheckinCommand(sessionCoordinator));
+        registry.register(new CheckinCommand(sessionService));
         registry.register(new HistoryCommand(moodRepository));
-        registry.register(new StatsCommand(sessionCoordinator));
-        dispatcher = new CommandDispatcher(registry, sessionCoordinator);
+        registry.register(new StatsCommand(sessionService));
+        dispatcher = new CommandDispatcher(registry, sessionService);
     }
 
     /**
