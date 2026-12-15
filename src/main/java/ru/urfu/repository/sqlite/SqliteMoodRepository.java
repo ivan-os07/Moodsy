@@ -22,10 +22,14 @@ public class SqliteMoodRepository implements MoodRepository {
     private final DateTimeFormatter timestamp =
             DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS");
     /**
-     * Общая часть запросов выборки
+     * Общая часть запросов выборки: записи всех участников группы,
+     * корнем которой является указанный пользователь
      */
     private final String selectColumns =
-            "SELECT created_at, score, sphere, note FROM mood_entries WHERE user_id = ?";
+            "SELECT m.created_at, m.score, m.sphere, m.note "
+                    + "FROM mood_entries m "
+                    + "JOIN user_groups g ON g.member_id = m.user_id "
+                    + "WHERE g.root_id = ? ";
     /**
      * База данных
      */
@@ -46,9 +50,6 @@ public class SqliteMoodRepository implements MoodRepository {
         Objects.requireNonNull(entry, "entry не может null");
 
         database.inTransaction(connection -> {
-            if (!database.userExists(connection, userId)) {
-                throw new IllegalArgumentException("Пользователь не найден: " + userId);
-            }
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO mood_entries "
                             + "(user_id, created_at, score, sphere, note) "
@@ -72,7 +73,7 @@ public class SqliteMoodRepository implements MoodRepository {
 
         return database.read(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
-                    selectColumns + "ORDER BY created_at DESC, id DESC LIMIT ?"
+                    selectColumns + "ORDER BY m.created_at DESC, m.id DESC LIMIT ?"
             )) {
                 statement.setString(1, userId.toString());
                 statement.setInt(2, limit);
@@ -94,9 +95,9 @@ public class SqliteMoodRepository implements MoodRepository {
         }
         return database.read(connection -> {
             try (PreparedStatement statement = connection.prepareStatement(
-            selectColumns
-                    + "AND created_at >= ? AND created_at < ? "
-                    + "ORDER BY created_at, id")) {
+                    selectColumns
+                            + "AND m.created_at >= ? AND m.created_at < ? "
+                            + "ORDER BY m.created_at, m.id")) {
                 statement.setString(1, userId.toString());
                 statement.setString(2, from.format(timestamp));
                 statement.setString(3, to.format(timestamp));

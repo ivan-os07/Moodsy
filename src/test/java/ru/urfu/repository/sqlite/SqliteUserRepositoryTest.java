@@ -1,3 +1,4 @@
+
 package ru.urfu.repository.sqlite;
 
 import org.junit.jupiter.api.AfterEach;
@@ -7,45 +8,28 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
 import ru.urfu.model.User;
+import ru.urfu.service.link.AccountMerger;
 
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Тестируем хранение пользователей и их платформ в SQLite.
+ * Тестируем хранение пользователей и связывание аккаунтов.
  */
 class SqliteUserRepositoryTest {
 
-    /**
-     * Тестовый аккаунт Telegram.
-     */
     private final PlatformIdentity telegram =
             new PlatformIdentity(PlatformType.TELEGRAM, "telegram-123");
-
-    /**
-     * Тестовый аккаунт Discord.
-     */
     private final PlatformIdentity discord =
             new PlatformIdentity(PlatformType.DISCORD, "discord-456");
-
-    /**
-     * Другой аккаунт Telegram.
-     */
     private final PlatformIdentity otherTelegram =
             new PlatformIdentity(PlatformType.TELEGRAM, "telegram-456");
 
-    /**
-     * База данных для тестирования.
-     */
     private Database database;
-
-    /**
-     * Репозиторий пользователей.
-     */
     private SqliteUserRepository repository;
 
     /**
-     * Тестируем подготовку базы данных и репозитория.
+     * Создает тестовую базу данных и репозиторий перед каждым тестом.
      */
     @BeforeEach
     void testSetUp() {
@@ -54,7 +38,7 @@ class SqliteUserRepositoryTest {
     }
 
     /**
-     * Тестируем закрытие базы данных после каждого теста.
+     * Закрывает тестовую базу данных после каждого теста.
      */
     @AfterEach
     void testTearDown() {
@@ -62,21 +46,17 @@ class SqliteUserRepositoryTest {
     }
 
     /**
-     * Тестируем получение пустого результата для неизвестного пользователя.
+     * Тестируем получение пустого результата для неизвестного аккаунта.
      */
     @Test
     void testFindReturnsEmptyWhenNoUser() {
-        Assertions.assertTrue(
-                repository.findById(UUID.randomUUID()).isEmpty()
-        );
-
         Assertions.assertTrue(
                 repository.findByPlatformIdentity(telegram).isEmpty()
         );
     }
 
     /**
-     * Тестируем создание пользователя и повторное получение существующего аккаунта.
+     * Тестируем создание пользователя и повторное получение существующего.
      */
     @Test
     void testGetOrCreateCreatesUserOnce() {
@@ -89,12 +69,9 @@ class SqliteUserRepositoryTest {
 
         Assertions.assertEquals(
                 user.getId(),
-                repository.findById(user.getId()).orElseThrow().getId()
-        );
-
-        Assertions.assertEquals(
-                user.getId(),
-                repository.findByPlatformIdentity(telegram).orElseThrow().getId()
+                repository.findByPlatformIdentity(telegram)
+                        .orElseThrow()
+                        .getId()
         );
 
         Assertions.assertEquals(
@@ -109,108 +86,14 @@ class SqliteUserRepositoryTest {
     }
 
     /**
-     * Тестируем привязку второго аккаунта другой платформы к пользователю.
+     * Тестируем проверку существования пользователя.
      */
     @Test
-    void testAddPlatformIdentityLinksSecondPlatform() {
+    void testUserExists() {
         User user = repository.getOrCreate(telegram);
 
-        User updated = repository.addPlatformIdentity(user.getId(), discord);
-
-        Assertions.assertEquals(
-                List.of(telegram, discord),
-                updated.getPlatforms()
-        );
-
-        Assertions.assertEquals(
-                user.getId(),
-                repository.findByPlatformIdentity(discord).orElseThrow().getId()
-        );
-    }
-
-    /**
-     * Тестируем повторную привязку уже привязанного аккаунта.
-     */
-    @Test
-    void testAddSameIdentityTwiceIsNoOp() {
-        User user = repository.getOrCreate(telegram);
-        repository.addPlatformIdentity(user.getId(), discord);
-
-        User again = repository.addPlatformIdentity(user.getId(), discord);
-
-        Assertions.assertEquals(
-                List.of(telegram, discord),
-                again.getPlatforms()
-        );
-    }
-
-    /**
-     * Тестируем отказ от привязки второго аккаунта той же платформы.
-     */
-    @Test
-    void testAddDifferentAccountOnSamePlatformIsRejected() {
-        User user = repository.getOrCreate(telegram);
-
-        IllegalStateException exception = Assertions.assertThrows(
-                IllegalStateException.class,
-                () -> repository.addPlatformIdentity(user.getId(), otherTelegram)
-        );
-
-        Assertions.assertEquals(
-                "У пользователя уже привязан аккаунт на платформе" + otherTelegram.platform(),
-                exception.getMessage()
-        );
-
-        Assertions.assertTrue(
-                repository.findByPlatformIdentity(otherTelegram).isEmpty()
-        );
-
-        Assertions.assertEquals(
-                List.of(telegram),
-                repository.findById(user.getId()).orElseThrow().getPlatforms()
-        );
-    }
-
-    /**
-     * Тестируем отказ от привязки аккаунта, уже принадлежащего другому пользователю.
-     */
-    @Test
-    void testAddIdentityOwnedByAnotherUserIsRejected() {
-        User first = repository.getOrCreate(telegram);
-        User second = repository.getOrCreate(discord);
-
-        IllegalStateException exception = Assertions.assertThrows(
-                IllegalStateException.class,
-                () -> repository.addPlatformIdentity(second.getId(), telegram)
-        );
-
-        Assertions.assertEquals(
-                "Аккаунт платформы уже привязан к другому пользователю",
-                exception.getMessage()
-        );
-
-        Assertions.assertEquals(
-                first.getId(),
-                repository.findByPlatformIdentity(telegram).orElseThrow().getId()
-        );
-    }
-
-    /**
-     * Тестируем отказ от привязки аккаунта к неизвестному пользователю.
-     */
-    @Test
-    void testAddIdentityToUnknownUserIsRejected() {
-        UUID unknownUserId = UUID.randomUUID();
-
-        IllegalArgumentException exception = Assertions.assertThrows(
-                IllegalArgumentException.class,
-                () -> repository.addPlatformIdentity(unknownUserId, telegram)
-        );
-
-        Assertions.assertEquals(
-                "Пользователь не найден" + unknownUserId,
-                exception.getMessage()
-        );
+        Assertions.assertTrue(repository.userExists(user.getId()));
+        Assertions.assertFalse(repository.userExists(UUID.randomUUID()));
     }
 
     /**
@@ -218,22 +101,13 @@ class SqliteUserRepositoryTest {
      */
     @Test
     void testMethodsRejectNull() {
-        NullPointerException findByIdException = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> repository.findById(null)
-        );
-        Assertions.assertEquals(
-                "id не может быть null",
-                findByIdException.getMessage()
-        );
-
-        NullPointerException findByIdentityException = Assertions.assertThrows(
+        NullPointerException findException = Assertions.assertThrows(
                 NullPointerException.class,
                 () -> repository.findByPlatformIdentity(null)
         );
         Assertions.assertEquals(
                 "identity не может быть null",
-                findByIdentityException.getMessage()
+                findException.getMessage()
         );
 
         NullPointerException getOrCreateException = Assertions.assertThrows(
@@ -245,22 +119,124 @@ class SqliteUserRepositoryTest {
                 getOrCreateException.getMessage()
         );
 
-        NullPointerException nullUserIdException = Assertions.assertThrows(
+        NullPointerException userExistsException = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> repository.addPlatformIdentity(null, telegram)
+                () -> repository.userExists(null)
         );
         Assertions.assertEquals(
                 "userId не может быть null",
-                nullUserIdException.getMessage()
+                userExistsException.getMessage()
+        );
+    }
+
+    /**
+     * Тестируем создание связи между аккаунтами.
+     */
+    @Test
+    void testMergeLinksAccounts() {
+        User owner = repository.getOrCreate(telegram);
+        User joining = repository.getOrCreate(discord);
+
+        AccountMerger merger = repository;
+
+        Assertions.assertTrue(
+                merger.merge(owner.getId(), joining.getId())
         );
 
-        NullPointerException nullIdentityException = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> repository.addPlatformIdentity(UUID.randomUUID(), null)
+        User linkedUser = repository.findByPlatformIdentity(discord)
+                .orElseThrow();
+
+        Assertions.assertEquals(owner.getId(), linkedUser.getId());
+        Assertions.assertEquals(
+                List.of(telegram, discord),
+                linkedUser.getPlatforms()
+        );
+    }
+
+    /**
+     * Тестируем отказ от повторного слияния уже связанных аккаунтов.
+     */
+    @Test
+    void testMergeAlreadyLinkedAccountsReturnsFalse() {
+        User owner = repository.getOrCreate(telegram);
+        User joining = repository.getOrCreate(discord);
+
+        AccountMerger merger = repository;
+
+        Assertions.assertTrue(
+                merger.merge(owner.getId(), joining.getId())
+        );
+
+        Assertions.assertFalse(
+                merger.merge(owner.getId(), joining.getId())
+        );
+    }
+
+    /**
+     * Тестируем отказ от слияния аккаунтов с одинаковой платформой.
+     */
+    @Test
+    void testMergeWithSamePlatformReturnsFalseAndChangesNothing() {
+        User owner = repository.getOrCreate(telegram);
+        User joining = repository.getOrCreate(otherTelegram);
+
+        AccountMerger merger = repository;
+
+        Assertions.assertFalse(
+                merger.merge(owner.getId(), joining.getId())
+        );
+
+        Assertions.assertEquals(
+                owner.getId(),
+                repository.findByPlatformIdentity(telegram)
+                        .orElseThrow()
+                        .getId()
+        );
+
+        Assertions.assertEquals(
+                joining.getId(),
+                repository.findByPlatformIdentity(otherTelegram)
+                        .orElseThrow()
+                        .getId()
+        );
+    }
+
+    /**
+     * Тестируем отклонение слияния с неизвестными пользователями
+     * и слияния аккаунта с самим собой.
+     */
+    @Test
+    void testMergeRejectsUnknownUsersAndSelfMerge() {
+        User owner = repository.getOrCreate(telegram);
+        UUID unknownUserId = UUID.randomUUID();
+
+        AccountMerger merger = repository;
+
+        IllegalArgumentException joiningException = Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> merger.merge(owner.getId(), unknownUserId)
         );
         Assertions.assertEquals(
-                "identity не может быть null",
-                nullIdentityException.getMessage()
+                "Пользователь не найден: " + unknownUserId,
+                joiningException.getMessage()
+        );
+
+        IllegalArgumentException ownerException = Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> merger.merge(unknownUserId, owner.getId())
+        );
+        Assertions.assertEquals(
+                "Пользователь не найден: " + unknownUserId,
+                ownerException.getMessage()
+        );
+
+        IllegalArgumentException selfMergeException = Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> merger.merge(owner.getId(), owner.getId())
+        );
+        Assertions.assertEquals(
+                "Нельзя слить пользователя с самим собой",
+                selfMergeException.getMessage()
         );
     }
 }

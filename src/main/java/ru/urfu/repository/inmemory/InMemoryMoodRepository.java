@@ -27,6 +27,7 @@ public class InMemoryMoodRepository implements MoodRepository {
     }
 
 
+
     @Override
     public List<MoodEntry> findLast(UUID userId, int limit) {
         if (limit <= 0) {
