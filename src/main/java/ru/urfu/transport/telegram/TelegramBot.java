@@ -13,15 +13,13 @@ import org.telegram.telegrambots.meta.generics.TelegramClient;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.Objects;
 
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
+import ru.urfu.MoodsyBot;
 import ru.urfu.application.BotResponse;
-import ru.urfu.commands.CommandDispatcher;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
-import ru.urfu.service.UserService;
 
 /**
  * Класс, реализующий Telegram-бота.
@@ -34,35 +32,31 @@ public class TelegramBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
 
     /**
-     * Диспетчер для маршрутизации команд.
-     */
-    private final CommandDispatcher dispatcher;
-
-    /**
      * Токен для доступа к Telegram API.
      */
     private final String botToken;
+
     /**
-     * Сервис поиска, создания и связывания пользователей с аккаунтами платформ
+     * Точка входа ядра бота для обработки запросов.
      */
-    private final UserService userService;
+    private final MoodsyBot bot;
+
     /**
      * Сборка inline-клавиатур
      */
     private final TelegramKeyboardFactory keyboardFactory;
 
     /**
-     * Инициализирует бота с заданным токеном.
+     * Инициализирует бота с заданным токеном и ядром обработки запросов.
      *
-     * @param botToken    токен для доступа к Telegram API
-     * @param dispatcher  диспетчер для обработки команд
-     * @param userService сервис для создания и поиска внутренних пользователей
+     * @param botToken токен для доступа к Telegram API
+     * @param bot      точка входа ядра бота
+     * @throws NullPointerException если {@code botToken} или {@code bot} равны {@code null}
      */
-    public TelegramBot(String botToken, CommandDispatcher dispatcher, UserService userService) {
-        this.telegramClient = new OkHttpTelegramClient(botToken);
-        this.botToken = botToken;
-        this.dispatcher = dispatcher;
-        this.userService = userService;
+    public TelegramBot(String botToken, MoodsyBot bot) {
+        this.botToken = Objects.requireNonNull(botToken, "botToken не может быть null");
+        this.bot = Objects.requireNonNull(bot, "bot не может быть null");
+        this.telegramClient = new OkHttpTelegramClient(this.botToken);
         this.keyboardFactory = new TelegramKeyboardFactory();
     }
 
@@ -102,13 +96,12 @@ public class TelegramBot implements LongPollingUpdateConsumer {
 
         String platformUserId = String.valueOf(message.getFrom().getId());
         PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
-
-        BotResponse response = dispatcher.handle(userId, message.getText());
+        BotResponse response = bot.handle(identity, message.getText());
         SendMessage sendMessage = new SendMessage(chatId, response.text());
 
-        response.keyboard().map(keyboardFactory::createKeyboard)
-                .ifPresent(sendMessage::setReplyMarkup);
+        if (response.keyboard() != null) {
+            sendMessage.setReplyMarkup(keyboardFactory.createKeyboard(response.keyboard()));
+        }
 
 
         telegramClient.execute(sendMessage);
@@ -131,12 +124,11 @@ public class TelegramBot implements LongPollingUpdateConsumer {
         Integer messageId = callbackQuery.getMessage().getMessageId();
         String platformUserId = String.valueOf(callbackQuery.getFrom().getId());
         PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
-        String callbackData = callbackQuery.getData();
-        BotResponse response = dispatcher.handle(userId, callbackData);
+        BotResponse response = bot.handle(identity, callbackQuery.getData());
 
-        Optional<InlineKeyboardMarkup> keyboard =
-                response.keyboard().map(keyboardFactory::createKeyboard);
+        InlineKeyboardMarkup keyboard = response.keyboard() != null
+                ? keyboardFactory.createKeyboard(response.keyboard())
+                : keyboardFactory.createEmptyKeyboard();
 
         EditMessageText editMessage = new EditMessageText(
                 chatId,
@@ -145,7 +137,7 @@ public class TelegramBot implements LongPollingUpdateConsumer {
                 response.text(),
                 null,
                 null,
-                keyboard.orElseGet(keyboardFactory::createEmptyKeyboard),
+                keyboard,
                 null,
                 null,
                 null,

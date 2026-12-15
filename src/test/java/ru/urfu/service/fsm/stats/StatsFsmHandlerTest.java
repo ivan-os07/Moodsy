@@ -71,7 +71,8 @@ class StatsFsmHandlerTest {
         StatsSession session = (StatsSession) result.nextSession().orElseThrow();
         Assertions.assertEquals(userId, session.userId());
 
-        Keyboard keyboard = result.response().keyboard().orElseThrow();
+        Keyboard keyboard = result.response().keyboard();
+        Assertions.assertNotNull(keyboard);
 
         Assertions.assertEquals(2, keyboard.rows().size());
 
@@ -98,7 +99,7 @@ class StatsFsmHandlerTest {
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
                 result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertNotNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isPresent());
     }
 
@@ -122,7 +123,7 @@ class StatsFsmHandlerTest {
                 Худший день: 02.11.2026 10:00 - 5/10
                 Самая частая сфера: Дела (2 отметки)""", result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
@@ -146,7 +147,7 @@ class StatsFsmHandlerTest {
                 Худший день: 01.11.2026 10:00 - 4/10
                 Самая частая сфера: Дела (2 отметки)""", result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
@@ -197,7 +198,7 @@ class StatsFsmHandlerTest {
 
         Assertions.assertEquals("Записей нет, используйте /checkin",
                 result.response().text());
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
@@ -218,7 +219,7 @@ class StatsFsmHandlerTest {
                 Худший день: 02.11.2026 10:00 - 6/10
                 Самая частая сфера: Здоровье (1 отметка)""", result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
+        Assertions.assertNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isEmpty());
     }
 
@@ -235,7 +236,7 @@ class StatsFsmHandlerTest {
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
                 result.response().text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertNotNull(result.response().keyboard());
         Assertions.assertTrue(result.nextSession().isPresent());
     }
 

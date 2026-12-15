@@ -14,7 +14,7 @@ import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.AccountMerger;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -83,9 +83,9 @@ class VerifyCommandTest {
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> true;
+        AccountMerger accountMerger = (_, _) -> true;
         VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), accountMerger),
+                new LinkService(new LinkCodeStore(), accountMerger),
                 new VerifyKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
@@ -117,7 +117,7 @@ class VerifyCommandTest {
         BotResponse response = command.execute(userId, new String[0]);
 
         Assertions.assertEquals(CODE_WAIT, response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
 
         UserSession session = sessionStore.findById(userId).orElseThrow();
@@ -146,7 +146,7 @@ class VerifyCommandTest {
         BotResponse response = command.execute(userId, new String[]{"код"});
 
         Assertions.assertEquals(ARGS_ERROR, response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
 

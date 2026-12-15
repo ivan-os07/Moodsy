@@ -1,7 +1,6 @@
 package ru.urfu.service;
 
 import ru.urfu.model.PlatformIdentity;
-import ru.urfu.model.User;
 import ru.urfu.repository.UserRepository;
 
 import java.util.Objects;
@@ -9,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Сервис поиска, создания
- * и связывания пользователей с аккаунтами платформ
+ * пользователей с аккаунтами платформ
  */
 public class UserService {
     /**
@@ -18,7 +17,7 @@ public class UserService {
     private final UserRepository userRepository;
 
     /**
-     * Создает сервис для поиска, создания и связывания пользователей
+     * Создает сервис для поиска, создания пользователей
      * с аккаунтами платформ
      *
      * @param userRepository репозиторий для хранения и поиска пользователей
@@ -40,14 +39,5 @@ public class UserService {
         return userRepository.getOrCreate(identity).getId();
     }
 
-    /**
-     * Привязывает дополнительный аккаунт с платформы к существующему пользователю
-     *
-     * @param userId   внутренний UUID пользователя, к которому добавляется новый аккаунт
-     * @param identity аккаунт внешней платформы
-     * @return пользователь с обновленным списком идентичностей
-     */
-    public User linkPlatform(UUID userId, PlatformIdentity identity) {
-        return userRepository.addPlatformIdentity(userId, identity);
-    }
+
 }

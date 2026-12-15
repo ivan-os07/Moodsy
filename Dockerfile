@@ -11,7 +11,6 @@ FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /app/target/Moodsy-*.jar app.jar
 
-ENV MOODSY_DB_PATH=/data/moodsy.db
 VOLUME ["/data"]
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

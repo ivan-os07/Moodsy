@@ -11,24 +11,14 @@ import java.util.UUID;
  * Не знает о конкретных сценариях и шагах: находит входное состояние по типу диалога
  * или текущее состояние пользователя и делегирует ему обработку через {@link DialogState}.
  * Переходы между состояниями и закрытие диалога выполняют сами состояния
- * (кроме глобальной отмены {@code /exit}).
+ * (а принудительное закрытие доступно через {@link #cancel(UUID)}).
  */
 public class SessionCoordinator {
-
-    /**
-     * Команда глобальной отмены диалога.
-     */
-    private static final String CMD_EXIT = "/exit";
 
     /**
      * Текст отсутствия активного диалога.
      */
     private static final String NO_SESSION = "Активного диалога нет.";
-
-    /**
-     * Текст отмены диалога.
-     */
-    private static final String CANCELLED = "Диалог отменён.";
 
     /**
      * Хранилище текущих состояний диалогов.
@@ -91,10 +81,6 @@ public class SessionCoordinator {
             return new BotResponse(NO_SESSION);
         }
         String normalizedText = text == null ? "" : text.trim();
-        if (CMD_EXIT.equalsIgnoreCase(normalizedText)) {
-            sessionStore.remove(userId);
-            return new BotResponse(CANCELLED);
-        }
         return currentState.handle(userId, normalizedText);
     }
 

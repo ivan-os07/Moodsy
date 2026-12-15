@@ -1,46 +1,96 @@
 package ru.urfu.config;
 
-import java.nio.file.Path;
-import java.util.function.Function;
+import org.sqlite.SQLiteConfig;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Objects;
+import java.util.Properties;
 
 /**
- * Настройка базы данных
- * Путь к файлу SQLite берется из переменной окружения,
- * если не задана по умолчанию файл moodsy.db из текущей директории
+ * Загружает настройки базы данных из ресурсов приложения.
  */
 public class DatabaseConfig {
-    /**
-     * Название переменной окружения с путем к файлу бд
-     */
-    private static final String ENV_DB_PATH = "MOODSY_DB_PATH";
-    /**
-     * Путь по умолчанию
-     */
-    private static final String DEFAULT_PATH ="moodsy.db";
-    /**
-     * Путь к файлу бд
-     */
-    private final Path path;
 
     /**
-     * Читает настройки из переменных окружения
+     * Загруженные настройки.
+     */
+    private final Properties properties;
+
+    /**
+     * Загружает настройки из database.properties.
+     *
+     * @throws IllegalStateException если настройки не удалось загрузить
      */
     public DatabaseConfig() {
-        this(System::getenv);
+        properties = new Properties();
+
+        try (InputStream input = getClass()
+                .getClassLoader()
+                .getResourceAsStream("database.properties")) {
+
+            Objects.requireNonNull(input,
+                    "Файл database.properties не найден");
+
+            properties.load(input);
+
+        } catch (IOException | NullPointerException e) {
+            throw new IllegalStateException(
+                    "Не удалось загрузить настройки БД", e
+            );
+        }
     }
+
     /**
-     * Читает настройки из переданного окружения
-     * (для тестов)
+     * Возвращает JDBC-адрес базы данных.
+     *
+     * @return JDBC-адрес
      */
-    public DatabaseConfig(Function<String, String> env) {
-        String value = env.apply(ENV_DB_PATH);
-        this.path = Path.of(value == null || value.isBlank() ? DEFAULT_PATH : value.trim());
+    public String getUrl() {
+        return Objects.requireNonNull(
+                properties.getProperty("database.url"),
+                "Не указан database.url"
+        );
     }
+
     /**
-     * Возвращает путь к бд
-     * @return путь к файлу
+     * Возвращает настройки подключения SQLite.
+     *
+     * @return настройки SQLite
      */
-    public Path getPath() {
-        return path;
+    public SQLiteConfig getSQLiteConfig() {
+        SQLiteConfig config = new SQLiteConfig();
+
+        config.enforceForeignKeys(
+                Boolean.parseBoolean(properties.getProperty(
+                        "database.foreign-keys", "true"
+                ))
+        );
+
+        config.setBusyTimeout(Integer.parseInt(
+                properties.getProperty("database.busy-timeout")
+        ));
+
+        config.setTransactionMode(
+                SQLiteConfig.TransactionMode.valueOf(
+                        properties.getProperty("database.transaction-mode")
+                )
+        );
+
+        String journalMode = properties.getProperty("database.journal-mode");
+        if (journalMode != null) {
+            config.setJournalMode(
+                    SQLiteConfig.JournalMode.valueOf(journalMode)
+            );
+        }
+
+        String synchronous = properties.getProperty("database.synchronous");
+        if (synchronous != null) {
+            config.setSynchronous(
+                    SQLiteConfig.SynchronousMode.valueOf(synchronous)
+            );
+        }
+
+        return config;
     }
 }

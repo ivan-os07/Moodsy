@@ -17,11 +17,10 @@ import net.dv8tion.jda.api.interactions.commands.build.SlashCommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import net.dv8tion.jda.api.requests.restaction.WebhookMessageCreateAction;
+import ru.urfu.MoodsyBot;
 import ru.urfu.application.BotResponse;
-import ru.urfu.commands.CommandDispatcher;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
-import ru.urfu.service.UserService;
 
 import java.util.*;
 
@@ -36,13 +35,9 @@ public class DiscordBot extends ListenerAdapter {
      */
     private static final String ARGS_OPTION = "args";
     /**
-     * Диспетчер для маршрутизации команд
+     * Точка входа ядра бота для обработки запросов.
      */
-    private final CommandDispatcher commandDispatcher;
-    /**
-     * Сервис поиска и создания внутренних пользователей
-     */
-    private final UserService userService;
+    private final MoodsyBot bot;
     /**
      *
      */
@@ -58,20 +53,13 @@ public class DiscordBot extends ListenerAdapter {
     private JDA jda;
 
     /**
-     * Создает бота
-     * @param commandDispatcher диспетчер для обработки команд
-     * @param userService сервис для создания и поиска внутренних пользователей
-     * @throws NullPointerException если любой из аргументов null
+     * Создаёт Discord-бота с переданным ядром обработки запросов.
+     *
+     * @param bot точка входа ядра бота
+     * @throws NullPointerException если {@code bot} равен {@code null}
      */
-    public DiscordBot(
-            CommandDispatcher commandDispatcher,
-            UserService userService) {
-        this.commandDispatcher = Objects.requireNonNull(
-                commandDispatcher, "commandDispatcher не может быть null"
-        );
-        this.userService = Objects.requireNonNull(userService, "userService не может быть null");
-
-
+    public DiscordBot(MoodsyBot bot) {
+        this.bot = Objects.requireNonNull(bot, "bot не может быть null");
     }
 
     /**
@@ -118,9 +106,7 @@ public class DiscordBot extends ListenerAdapter {
                         messageText.MAX_LENGTH
                 );
 
-                List<ActionRow> rows = response.keyboard()
-                        .map(keyboardFactory::createRows)
-                        .orElse(List.of());
+                List<ActionRow> rows = createKeyboardRows(response);
 
                 hook.editOriginal(parts.get(0))
                         .setComponents(parts.size() == 1 ? rows : List.of())
@@ -148,9 +134,7 @@ public class DiscordBot extends ListenerAdapter {
                         event.getComponentId()
                 );
 
-                List<ActionRow> rows = response.keyboard()
-                        .map(keyboardFactory::createRows)
-                        .orElse(List.of());
+                List<ActionRow> rows = createKeyboardRows(response);
 
                 hook.editOriginal(messageText.truncate(response.text()))
                         .setComponents(rows)
@@ -182,8 +166,7 @@ public class DiscordBot extends ListenerAdapter {
                     text);
             List<String> parts = messageText.split(response.text(),
                     messageText.MAX_LENGTH);
-            List<ActionRow> rows =
-                    response.keyboard().map(keyboardFactory::createRows).orElse(List.of());
+            List<ActionRow> rows = createKeyboardRows(response);
 
             for (int i = 0; i < parts.size(); i++) {
                 MessageCreateAction message = event.getChannel().sendMessage(parts.get(i));
@@ -240,9 +223,7 @@ public class DiscordBot extends ListenerAdapter {
      */
     private BotResponse handle(String discordUserId, String text) {
         PlatformIdentity identity = new PlatformIdentity(PlatformType.DISCORD, discordUserId);
-        UUID userId = userService.getOrCreateUserId(identity);
-        return commandDispatcher.handle(userId, text);
-
+        return bot.handle(identity, text);
     }
 
     /**
@@ -256,5 +237,17 @@ public class DiscordBot extends ListenerAdapter {
             }
             message.queue();
         }
+    }
+
+    /**
+     * Преобразует клавиатуру ответа в строки кнопок Discord.
+     *
+     * @param response ответ ядра бота
+     * @return список строк кнопок или пустой список, если клавиатура не задана
+     */
+    private List<ActionRow> createKeyboardRows(BotResponse response) {
+        return response.keyboard() != null
+                ? keyboardFactory.createRows(response.keyboard())
+                : List.of();
     }
 }

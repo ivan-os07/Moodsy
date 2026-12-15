@@ -14,7 +14,6 @@ import ru.urfu.model.PlatformType;
 import ru.urfu.model.User;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.InMemorySessionStore;
@@ -24,7 +23,7 @@ import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -114,8 +113,8 @@ class LinkVerifyFlowFunctionalTest {
                 new StatsKeyboard()
         );
         LinkService linkService = new LinkService(
-                new InMemoryLinkCodeStore(),
-                new SqliteAccountMerger(database)
+                new LinkCodeStore(),
+                userRepository
         );
         VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
                 linkService,
@@ -160,6 +159,9 @@ class LinkVerifyFlowFunctionalTest {
      * владелец получает код, второй пользователь вводит его в /verify,
      * после чего аккаунты объединяются.
      */
+    /**
+     * Тестируем успешную привязку новой платформы через код подтверждения.
+     */
     @Test
     void testSuccessfulLinkAndVerifyMergesAccounts() {
         BotResponse linkResponse = dispatcher.handle(ownerId, "/link");
@@ -173,9 +175,17 @@ class LinkVerifyFlowFunctionalTest {
                 verifyStart.text()
         );
         Assertions.assertEquals(SUCCESS_MESSAGE, success.text());
-        Assertions.assertTrue(userRepository.findById(joiningId).isEmpty());
 
-        User owner = userRepository.findById(ownerId).orElseThrow();
+        User owner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram")
+        ).orElseThrow();
+
+        User linkedUser = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
+        ).orElseThrow();
+
+        Assertions.assertEquals(ownerId, owner.getId());
+        Assertions.assertEquals(ownerId, linkedUser.getId());
 
         Assertions.assertEquals(2, owner.getPlatforms().size());
         Assertions.assertTrue(owner.getPlatforms().contains(
@@ -184,6 +194,9 @@ class LinkVerifyFlowFunctionalTest {
         Assertions.assertTrue(owner.getPlatforms().contains(
                 new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
         ));
+
+        // Исходная запись пользователя сохраняется в БД.
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -197,7 +210,7 @@ class LinkVerifyFlowFunctionalTest {
         BotResponse invalid = dispatcher.handle(joiningId, "не-код");
 
         Assertions.assertEquals(CODE_ERROR, invalid.text());
-        Assertions.assertTrue(invalid.keyboard().isPresent());
+        Assertions.assertNotNull(invalid.keyboard());
 
         BotResponse exit = dispatcher.handle(joiningId, "/exit_verify");
 
@@ -205,7 +218,7 @@ class LinkVerifyFlowFunctionalTest {
                 "Вы вышли из режима добавления платформы",
                 exit.text()
         );
-        Assertions.assertTrue(userRepository.findById(joiningId).isPresent());
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -223,8 +236,8 @@ class LinkVerifyFlowFunctionalTest {
                 "Ошибка: нельзя привязать аккаунт к самому себе",
                 response.text()
         );
-        Assertions.assertTrue(userRepository.findById(ownerId).isPresent());
-        Assertions.assertTrue(userRepository.findById(joiningId).isPresent());
+        Assertions.assertTrue(userRepository.userExists(ownerId));
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -259,15 +272,22 @@ class LinkVerifyFlowFunctionalTest {
 
         Assertions.assertEquals(SUCCESS_MESSAGE, firstSuccess.text());
         Assertions.assertEquals(SUCCESS_MESSAGE, secondSuccess.text());
-        Assertions.assertTrue(userRepository.findById(joiningId).isEmpty());
-        Assertions.assertTrue(userRepository.findById(secondJoiningId).isEmpty());
-        Assertions.assertTrue(userRepository.findById(ownerId)
-                .orElseThrow()
-                .getPlatforms()
-                .contains(new PlatformIdentity(PlatformType.DISCORD, "joining-discord")));
-        Assertions.assertTrue(userRepository.findById(secondOwnerId)
-                .orElseThrow()
-                .getPlatforms()
-                .contains(new PlatformIdentity(PlatformType.DISCORD, "joining-discord-2")));
+        Assertions.assertTrue(userRepository.userExists(joiningId));
+        Assertions.assertTrue(userRepository.userExists(secondJoiningId));
+        User firstOwner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram")
+        ).orElseThrow();
+
+        User secondOwner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram-2")
+        ).orElseThrow();
+
+        Assertions.assertTrue(firstOwner.getPlatforms().contains(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
+        ));
+
+        Assertions.assertTrue(secondOwner.getPlatforms().contains(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord-2")
+        ));
     }
 }

@@ -15,7 +15,7 @@ import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -67,7 +67,7 @@ class CheckinFlowFunctionalTest {
                 new StatsKeyboard()
         );
         VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (_, _) -> true),
                 new VerifyKeyboardFactory()
         );
         SessionCoordinator sessionCoordinator = new SessionCoordinator(

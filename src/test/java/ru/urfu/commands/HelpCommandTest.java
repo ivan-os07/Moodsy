@@ -69,7 +69,7 @@ class HelpCommandTest {
                 /cmd2 - cmd2 description
                 """;
         Assertions.assertEquals(expected, result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertNull(result.keyboard());
     }
 
     /**
@@ -86,7 +86,7 @@ class HelpCommandTest {
                 /help - Получить помощь и список команд
                 """;
         Assertions.assertEquals(expected, result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertNull(result.keyboard());
     }
 
     /**
@@ -97,6 +97,6 @@ class HelpCommandTest {
         BotResponse result = command.execute(USER_ID, new String[]{});
 
         Assertions.assertEquals("Привет! Я бот Moodsy\n", result.text());
-        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertNull(result.keyboard());
     }
 }

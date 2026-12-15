@@ -5,8 +5,6 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      MOODSY_DB_PATH: /data/moodsy.db
     volumes:
       - moodsy-data:/data
 

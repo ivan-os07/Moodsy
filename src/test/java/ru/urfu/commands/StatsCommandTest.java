@@ -13,7 +13,7 @@ import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
@@ -66,7 +66,7 @@ public class StatsCommandTest {
                 new CheckinKeyboardFactory()
         );
         VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
+                new LinkService(new LinkCodeStore(), (_, _) -> true),
                 new VerifyKeyboardFactory()
         );
         sessionCoordinator = new SessionCoordinator(
@@ -154,7 +154,7 @@ public class StatsCommandTest {
                 "Выберите период статистики:",
                 response.text()
         );
-        Assertions.assertTrue(response.keyboard().isPresent());
+        Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
     }
 
@@ -170,7 +170,7 @@ public class StatsCommandTest {
                 "❌ Команда /stats вызывается без параметров",
                 response.text()
         );
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(userId));
     }
 
