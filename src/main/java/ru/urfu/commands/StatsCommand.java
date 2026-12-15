@@ -5,7 +5,6 @@ import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.SessionCoordinator;
 
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -48,6 +47,6 @@ public class StatsCommand implements BotCommand {
         if (args != null && args.length > 0) {
             return new BotResponse(ARGS_ERROR);
         }
-        return sessionCoordinator.handle(userId, "", DialogType.STATS);
+        return sessionCoordinator.start(userId, DialogType.STATS);
     }
 }
