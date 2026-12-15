@@ -1,21 +1,19 @@
 package ru.urfu.service.fsm;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Assertions;
-import ru.urfu.model.Sphere;
-import ru.urfu.service.fsm.checkin.CheckinSession;
-import ru.urfu.service.fsm.checkin.CheckinStep;
+import ru.urfu.application.BotResponse;
 
 import java.util.UUID;
 
 /**
- * Тестирование in-memory хранилища сессий.
+ * Тестирование in-memory хранилища состояний диалогов.
  */
 class InMemorySessionStoreTest {
 
     /**
-     * Хранилище сессий, создаваемое перед каждым тестом.
+     * Хранилище состояний, создаваемое перед каждым тестом.
      */
     private SessionStore store;
 
@@ -29,7 +27,6 @@ class InMemorySessionStoreTest {
      */
     private final UUID secondUserId = UUID.randomUUID();
 
-
     /**
      * Создаёт пустое хранилище перед каждым тестом.
      */
@@ -39,23 +36,22 @@ class InMemorySessionStoreTest {
     }
 
     /**
-     * Проверяет, что сохранённая сессия возвращается тому же пользователю.
+     * Проверяет, что сохранённое состояние возвращается тому же пользователю.
      */
     @Test
     void testSaveAndFindById() {
-        // на примере CheckinSession
-        UserSession session = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
+        DialogState state = (_, _) -> new BotResponse("ok");
 
-        store.save(session);
+        store.save(firstUserId, state);
 
         Assertions.assertSame(
-                session,
+                state,
                 store.findById(firstUserId).orElseThrow()
         );
     }
 
     /**
-     * Проверяет, что для пользователя без открытой сессии возвращается пустой Optional.
+     * Проверяет, что для пользователя без открытого диалога возвращается пустой Optional.
      */
     @Test
     void testFindByIdUnknownUser() {
@@ -63,15 +59,15 @@ class InMemorySessionStoreTest {
     }
 
     /**
-     * Проверяет, что повторное сохранение заменяет предыдущую сессию пользователя.
+     * Проверяет, что повторное сохранение заменяет предыдущее состояние пользователя.
      */
     @Test
     void testSaveReplacesExistingSession() {
-        UserSession first = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
-        UserSession second = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
+        DialogState first = (_, _) -> new BotResponse("first");
+        DialogState second = (_, _) -> new BotResponse("second");
 
-        store.save(first);
-        store.save(second);
+        store.save(firstUserId, first);
+        store.save(firstUserId, second);
 
         Assertions.assertSame(
                 second,
@@ -80,24 +76,22 @@ class InMemorySessionStoreTest {
     }
 
     /**
-     * Проверяет, что удаление возвращает удалённую сессию и убирает её из хранилища.
+     * Проверяет, что удаление возвращает удалённое состояние и убирает его из хранилища.
      */
     @Test
     void testRemoveExistingSession() {
-        UserSession session = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
-        store.save(session);
+        DialogState state = (_, _) -> new BotResponse("ok");
+        store.save(firstUserId, state);
 
-        UserSession removed = store.remove(firstUserId).orElseThrow();
+        DialogState removed = store.remove(firstUserId).orElseThrow();
 
-        Assertions.assertSame(session, removed);
+        Assertions.assertSame(state, removed);
         Assertions.assertTrue(store.findById(firstUserId).isEmpty());
-
-        // Сессия отсутствует
         Assertions.assertFalse(store.hasSession(firstUserId));
     }
 
     /**
-     * Проверяет, что удаление несуществующей сессии ничего не возвращает.
+     * Проверяет, что удаление несуществующего диалога ничего не возвращает.
      */
     @Test
     void testRemoveUnknownUser() {
@@ -105,23 +99,22 @@ class InMemorySessionStoreTest {
     }
 
     /**
-     * Проверяет, что сессии разных пользователей хранятся раздельно:
+     * Проверяет, что состояния разных пользователей хранятся раздельно:
      * удаление одного диалога не затрагивает другой.
      */
     @Test
     void testSessionsOfDifferentUsersAreIsolated() {
-        UserSession firstSession = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
-        UserSession secondSession = new CheckinSession(secondUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
-        store.save(firstSession);
-        store.save(secondSession);
+        DialogState firstState = (_, _) -> new BotResponse("first");
+        DialogState secondState = (_, _) -> new BotResponse("second");
+        store.save(firstUserId, firstState);
+        store.save(secondUserId, secondState);
 
         Assertions.assertSame(
-                firstSession,
+                firstState,
                 store.findById(firstUserId).orElseThrow()
         );
-
         Assertions.assertSame(
-                secondSession,
+                secondState,
                 store.findById(secondUserId).orElseThrow()
         );
 
@@ -129,23 +122,40 @@ class InMemorySessionStoreTest {
 
         Assertions.assertTrue(store.findById(firstUserId).isEmpty());
         Assertions.assertSame(
-                secondSession,
+                secondState,
                 store.findById(secondUserId).orElseThrow()
         );
     }
 
-
     /**
-     * Проверяет, что сохранение {@code null}-сессии вызывает {@link NullPointerException}.
+     * Проверяет, что сохранение с {@code null}-идентификатором пользователя
+     * вызывает {@link NullPointerException}.
      */
     @Test
-    void testSaveRejectsNullSession() {
+    void testSaveRejectsNullUserId() {
+        DialogState state = (_, _) -> new BotResponse("ok");
+
         NullPointerException exception = Assertions.assertThrows(
-                NullPointerException.class, () -> store.save(null)
+                NullPointerException.class, () -> store.save(null, state)
         );
 
         Assertions.assertEquals(
-                "session не может быть null",
+                "userId не может быть null",
+                exception.getMessage()
+        );
+    }
+
+    /**
+     * Проверяет, что сохранение {@code null}-состояния вызывает {@link NullPointerException}.
+     */
+    @Test
+    void testSaveRejectsNullState() {
+        NullPointerException exception = Assertions.assertThrows(
+                NullPointerException.class, () -> store.save(firstUserId, null)
+        );
+
+        Assertions.assertEquals(
+                "state не может быть null",
                 exception.getMessage()
         );
     }
@@ -195,20 +205,17 @@ class InMemorySessionStoreTest {
         );
     }
 
-
     /**
      * Проверяет, что {@code hasSession} возвращает {@code true} для пользователя
-     * с открытой сессией и {@code false} для пользователя без неё.
+     * с открытым диалогом и {@code false} для пользователя без него.
      */
     @Test
     void testHasSession() {
-        UserSession firstSession = new CheckinSession(firstUserId, CheckinStep.SCORE, 0, Sphere.WORK, "");
+        DialogState firstState = (_, _) -> new BotResponse("first");
 
-        store.save(firstSession);
+        store.save(firstUserId, firstState);
 
         Assertions.assertTrue(store.hasSession(firstUserId));
         Assertions.assertFalse(store.hasSession(secondUserId));
-
     }
-
 }

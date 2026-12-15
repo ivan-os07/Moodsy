@@ -16,12 +16,16 @@ import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.sqlite.Database;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
@@ -29,6 +33,7 @@ import ru.urfu.service.link.LinkService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -100,32 +105,33 @@ class LinkVerifyFlowFunctionalTest {
                 ZoneOffset.UTC
         );
         InMemoryMoodRepository moodRepository = new InMemoryMoodRepository();
-        CheckinFsmHandler checkinFsm = new CheckinFsmHandler(
-                moodRepository,
-                clock,
-                new CheckinKeyboardFactory()
-        );
-        StatsFsmHandler statsFsm = new StatsFsmHandler(
-                moodRepository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         LinkService linkService = new LinkService(
                 new LinkCodeStore(),
                 userRepository
         );
-        VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
-                linkService,
-                new VerifyKeyboardFactory()
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        SessionCoordinator sessionCoordinator = new SessionCoordinator(
-                new InMemorySessionStore(),
-                checkinFsm,
-                statsFsm,
-                verifyFsm
-        );
+        SessionCoordinator sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
         CommandRegistry registry = new CommandRegistry();
         registry.register(new LinkCommand(linkService));
         registry.register(new VerifyCommand(sessionCoordinator));
@@ -158,9 +164,6 @@ class LinkVerifyFlowFunctionalTest {
      * Проверяет полный успешный сценарий:
      * владелец получает код, второй пользователь вводит его в /verify,
      * после чего аккаунты объединяются.
-     */
-    /**
-     * Тестируем успешную привязку новой платформы через код подтверждения.
      */
     @Test
     void testSuccessfulLinkAndVerifyMergesAccounts() {

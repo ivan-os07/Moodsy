@@ -8,12 +8,16 @@ import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
@@ -21,6 +25,7 @@ import ru.urfu.service.link.LinkService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -54,28 +59,29 @@ class CheckinFlowFunctionalTest {
         InMemorySessionStore sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC);
-        CheckinFsmHandler checkinFsmService = new CheckinFsmHandler(
-                moodRepository,
-                clock,
-                new CheckinKeyboardFactory()
+        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        StatsFsmHandler statsFsmService = new StatsFsmHandler(
-                moodRepository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
-        VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new LinkCodeStore(), (_, _) -> true),
-                new VerifyKeyboardFactory()
-        );
-        SessionCoordinator sessionCoordinator = new SessionCoordinator(
-                sessionStore,
-                checkinFsmService,
-                statsFsmService,
-                verifyFsmService
-        );
+        SessionCoordinator sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
         // Регистрируем команды в хранилище, как это делает Main
         CommandRegistry registry = new CommandRegistry();
         registry.register(new CheckinCommand(sessionCoordinator));

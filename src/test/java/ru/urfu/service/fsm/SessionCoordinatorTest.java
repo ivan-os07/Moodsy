@@ -6,29 +6,33 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.checkin.CheckinSession;
-import ru.urfu.service.fsm.checkin.CheckinStep;
+import ru.urfu.service.fsm.checkin.ScoreState;
+import ru.urfu.service.fsm.checkin.SphereState;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.stats.StatsPeriodState;
+import ru.urfu.service.fsm.verify.VerifyCodeState;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.fsm.verify.VerifySession;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * Тестирование координатора диалоговых сессий.
+ * Тестирование координатора диалогов {@link SessionCoordinator}.
  */
 class SessionCoordinatorTest {
 
     /**
-     * Хранилище открытых сессий.
+     * Хранилище состояний диалогов.
      */
     private InMemorySessionStore sessionStore;
 
@@ -38,19 +42,9 @@ class SessionCoordinatorTest {
     private InMemoryMoodRepository moodRepository;
 
     /**
-     * Сервис диалога чекина.
+     * Входные состояния сценариев по типам диалогов.
      */
-    private CheckinFsmHandler checkinFsmService;
-
-    /**
-     * Сервис диалога статистики.
-     */
-    private StatsFsmHandler statsFsmService;
-
-    /**
-     * Сервис диалога привязки новой платформы.
-     */
-    private VerifyFsmHandler verifyFsmService;
+    private Map<DialogType, DialogState> entryStates;
 
     /**
      * Тестируемый координатор.
@@ -63,7 +57,7 @@ class SessionCoordinatorTest {
     private UUID userId;
 
     /**
-     * Создаёт координатор с реальными FSM-сервисами на in-memory зависимостях.
+     * Создаёт координатор с реальными входными состояниями на in-memory зависимостях.
      */
     @BeforeEach
     void setUp() {
@@ -73,91 +67,85 @@ class SessionCoordinatorTest {
                 Instant.parse("2026-11-02T12:00:00Z"),
                 ZoneOffset.UTC
         );
-        checkinFsmService = new CheckinFsmHandler(
-                moodRepository,
-                clock,
-                new CheckinKeyboardFactory()
+        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
+        entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        statsFsmService = new StatsFsmHandler(
-                moodRepository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
-        verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new LinkCodeStore(), (_, _) -> true),
-                new VerifyKeyboardFactory()
-        );
-        coordinator = new SessionCoordinator(
-                sessionStore,
-                checkinFsmService,
-                statsFsmService,
-                verifyFsmService
-        );
+        coordinator = new SessionCoordinator(sessionStore, entryStates);
         userId = UUID.randomUUID();
     }
 
     /**
-     * Проверяет, что старт чекина создаёт и сохраняет сессию чекина.
+     * Проверяет, что старт чекина сохраняет состояние ожидания оценки.
      */
     @Test
-    void testStartCheckinStoresCheckinSession() {
+    void testStartCheckinStoresScoreState() {
         BotResponse response = coordinator.start(userId, DialogType.CHECKIN);
 
         Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
         Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
-        UserSession session = sessionStore.findById(userId).orElseThrow();
-
-        Assertions.assertInstanceOf(CheckinSession.class, session);
-        CheckinSession checkinSession = (CheckinSession) session;
-        Assertions.assertEquals(userId, checkinSession.userId());
-        Assertions.assertEquals(CheckinStep.SCORE, checkinSession.step());
+        DialogState state = sessionStore.findById(userId).orElseThrow();
+        Assertions.assertInstanceOf(ScoreState.class, state);
     }
 
     /**
-     * Проверяет, что старт статистики создаёт и сохраняет сессию статистики.
+     * Проверяет, что старт статистики сохраняет состояние выбора периода.
      */
     @Test
-    void testStartStatsStoresStatsSession() {
+    void testStartStatsStoresStatsPeriodState() {
         BotResponse response = coordinator.start(userId, DialogType.STATS);
 
         Assertions.assertEquals("Выберите период статистики:", response.text());
         Assertions.assertNotNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
-        UserSession session = sessionStore.findById(userId).orElseThrow();
-
-        Assertions.assertInstanceOf(StatsSession.class, session);
-        Assertions.assertEquals(userId, session.userId());
+        DialogState state = sessionStore.findById(userId).orElseThrow();
+        Assertions.assertInstanceOf(StatsPeriodState.class, state);
     }
 
     /**
-     * Проверяет, что старт привязки создаёт и сохраняет сессию привязки.
+     * Проверяет, что старт привязки сохраняет состояние ввода кода.
      */
     @Test
-    void testStartVerifyStoresVerifySession() {
+    void testStartVerifyStoresVerifyCodeState() {
         BotResponse response = coordinator.start(userId, DialogType.VERIFY);
 
         Assertions.assertEquals(
                 "Для привязки новой платформы введите код",
                 response.text()
         );
+        Assertions.assertNull(response.keyboard());
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
-        UserSession session = sessionStore.findById(userId).orElseThrow();
-
-        Assertions.assertInstanceOf(VerifySession.class, session);
-        Assertions.assertEquals(userId, session.userId());
+        DialogState state = sessionStore.findById(userId).orElseThrow();
+        Assertions.assertInstanceOf(VerifyCodeState.class, state);
     }
 
     /**
-     * Проверяет, что ввод в сессии привязки передаётся в FSM привязки.
+     * Проверяет, что ввод в сценарии привязки передаётся состоянию {@link VerifyCodeState}.
      */
     @Test
-    void testHandleVerifyInputRoutesToVerifyFsm() {
+    void testHandleVerifyInputRoutesToVerifyState() {
         coordinator.start(userId, DialogType.VERIFY);
 
         BotResponse response = coordinator.handle(userId, "не-код");
@@ -168,7 +156,7 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что повторный старт заменяет сессию другого типа.
+     * Проверяет, что повторный старт перезаписывает предыдущее состояние другим диалогом.
      */
     @Test
     void testStartReplacesExistingSession() {
@@ -176,9 +164,9 @@ class SessionCoordinatorTest {
 
         coordinator.start(userId, DialogType.STATS);
 
-        UserSession session = sessionStore.findById(userId).orElseThrow();
+        DialogState state = sessionStore.findById(userId).orElseThrow();
 
-        Assertions.assertInstanceOf(StatsSession.class, session);
+        Assertions.assertInstanceOf(StatsPeriodState.class, state);
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
     }
 
@@ -194,11 +182,10 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что ввод в сессии чекина передаётся в FSM чекина
-     * и обновляет сохранённую сессию.
+     * Проверяет, что ввод оценки в диалоге чекина переводит состояние в {@link SphereState}.
      */
     @Test
-    void testHandleCheckinInputUpdatesSession() {
+    void testHandleCheckinInputUpdatesState() {
         coordinator.start(userId, DialogType.CHECKIN);
 
         BotResponse response = coordinator.handle(userId, "7");
@@ -209,15 +196,13 @@ class SessionCoordinatorTest {
                 """, response.text()
         );
 
-        CheckinSession session = (CheckinSession) sessionStore.findById(userId).orElseThrow();
+        DialogState state = sessionStore.findById(userId).orElseThrow();
 
-        Assertions.assertEquals(CheckinStep.SPHERE, session.step());
-        Assertions.assertEquals(7, session.score());
+        Assertions.assertInstanceOf(SphereState.class, state);
     }
 
     /**
-     * Проверяет, что ввод в сессии статистики передаётся в FSM статистики
-     * и завершённая сессия удаляется.
+     * Проверяет, что ввод периода статистики завершает диалог и удаляет состояние.
      */
     @Test
     void testHandleStatsInputFinishesSession() {
@@ -231,7 +216,7 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что отмена чекина удаляет сессию и не сохраняет запись.
+     * Проверяет, что отмена чекина удаляет состояние и не сохраняет запись.
      */
     @Test
     void testHandleCheckinRejectFinishesSession() {
@@ -250,7 +235,7 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что сессии разных пользователей не влияют друг на друга.
+     * Проверяет, что диалоги разных пользователей не влияют друг на друга.
      */
     @Test
     void testSessionsOfDifferentUsersAreIndependent() {
@@ -261,13 +246,11 @@ class SessionCoordinatorTest {
 
         coordinator.handle(userId, "7");
 
-        CheckinSession firstSession =
-                (CheckinSession) sessionStore.findById(userId).orElseThrow();
-        StatsSession secondSession =
-                (StatsSession) sessionStore.findById(anotherUserId).orElseThrow();
+        DialogState firstState = sessionStore.findById(userId).orElseThrow();
+        DialogState secondState = sessionStore.findById(anotherUserId).orElseThrow();
 
-        Assertions.assertEquals(CheckinStep.SPHERE, firstSession.step());
-        Assertions.assertEquals(anotherUserId, secondSession.userId());
+        Assertions.assertInstanceOf(SphereState.class, firstState);
+        Assertions.assertInstanceOf(StatsPeriodState.class, secondState);
 
         coordinator.handle(anotherUserId, "week");
 
@@ -305,7 +288,7 @@ class SessionCoordinatorTest {
     void testHasActiveSessionReflectsStore() {
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
 
-        sessionStore.save(new CheckinSession(userId));
+        sessionStore.save(userId, (_, _) -> new BotResponse("ok"));
 
         Assertions.assertTrue(coordinator.hasActiveSession(userId));
 
@@ -315,78 +298,47 @@ class SessionCoordinatorTest {
     }
 
     /**
-     * Проверяет, что неподдерживаемый тип сессии приводит к исключению.
+     * Проверяет, что запуск незарегистрированного типа диалога приводит к исключению.
      */
     @Test
-    void testHandleUnsupportedSessionTypeThrows() {
-        UserSession unsupportedSession = () -> SessionCoordinatorTest.this.userId;
-        sessionStore.save(unsupportedSession);
+    void testStartUnregisteredDialogTypeThrows() {
+        SessionCoordinator emptyCoordinator = new SessionCoordinator(sessionStore, Map.of());
 
         IllegalStateException exception = Assertions.assertThrows(
                 IllegalStateException.class,
-                () -> coordinator.handle(userId, "7")
+                () -> emptyCoordinator.start(userId, DialogType.CHECKIN)
         );
 
         Assertions.assertEquals(
-                "Неподдерживаемый тип сессии: " + unsupportedSession.getClass().getName(),
+                "Не зарегистрировано входное состояние для диалога: CHECKIN",
                 exception.getMessage()
         );
     }
 
     /**
-     * Проверяет, что конструктор отклоняет {@code null}-хранилище сессий.
+     * Проверяет, что конструктор отклоняет {@code null}-хранилище состояний.
      */
     @Test
     void testConstructorRejectsNullSessionStore() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(
-                        null, checkinFsmService, statsFsmService, verifyFsmService)
+                () -> new SessionCoordinator(null, entryStates)
         );
 
         Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
     }
 
     /**
-     * Проверяет, что конструктор отклоняет {@code null}-сервис чекина.
+     * Проверяет, что конструктор отклоняет {@code null}-карту входных состояний.
      */
     @Test
-    void testConstructorRejectsNullCheckinFsm() {
+    void testConstructorRejectsNullEntryStates() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionCoordinator(
-                        sessionStore, null, statsFsmService, verifyFsmService)
+                () -> new SessionCoordinator(sessionStore, null)
         );
 
-        Assertions.assertEquals("checkinFsm не может быть null", exception.getMessage());
-    }
-
-    /**
-     * Проверяет, что конструктор отклоняет {@code null}-сервис статистики.
-     */
-    @Test
-    void testConstructorRejectsNullStatsFsm() {
-        NullPointerException exception = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> new SessionCoordinator(
-                        sessionStore, checkinFsmService, null, verifyFsmService)
-        );
-
-        Assertions.assertEquals("statsFsm не может быть null", exception.getMessage());
-    }
-
-    /**
-     * Проверяет, что конструктор отклоняет {@code null}-сервис привязки платформы.
-     */
-    @Test
-    void testConstructorRejectsNullVerifyFsm() {
-        NullPointerException exception = Assertions.assertThrows(
-                NullPointerException.class,
-                () -> new SessionCoordinator(
-                        sessionStore, checkinFsmService, statsFsmService, null)
-        );
-
-        Assertions.assertEquals("verifyFsm не может быть null", exception.getMessage());
+        Assertions.assertEquals("entryStates не может быть null", exception.getMessage());
     }
 
     /**

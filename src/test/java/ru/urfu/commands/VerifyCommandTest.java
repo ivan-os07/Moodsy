@@ -6,12 +6,17 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyCodeState;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.AccountMerger;
 import ru.urfu.service.link.LinkCodeStore;
@@ -20,6 +25,7 @@ import ru.urfu.service.link.LinkService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -71,29 +77,30 @@ class VerifyCommandTest {
                 Instant.parse("2026-11-02T12:00:00Z"),
                 ZoneOffset.UTC
         );
-        CheckinFsmHandler checkinFsm = new CheckinFsmHandler(
-                moodRepository,
-                clock,
-                new CheckinKeyboardFactory()
-        );
-        StatsFsmHandler statsFsm = new StatsFsmHandler(
-                moodRepository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
         AccountMerger accountMerger = (_, _) -> true;
-        VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
-                new LinkService(new LinkCodeStore(), accountMerger),
-                new VerifyKeyboardFactory()
+        LinkService linkService = new LinkService(new LinkCodeStore(), accountMerger);
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        sessionCoordinator = new SessionCoordinator(
-                sessionStore,
-                checkinFsm,
-                statsFsm,
-                verifyFsm
-        );
+        sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
         command = new VerifyCommand(sessionCoordinator);
     }
 
@@ -120,10 +127,9 @@ class VerifyCommandTest {
         Assertions.assertNull(response.keyboard());
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(userId));
 
-        UserSession session = sessionStore.findById(userId).orElseThrow();
+        DialogState state = sessionStore.findById(userId).orElseThrow();
 
-        Assertions.assertInstanceOf(VerifySession.class, session);
-        Assertions.assertEquals(userId, session.userId());
+        Assertions.assertInstanceOf(VerifyCodeState.class, state);
     }
 
     /**
