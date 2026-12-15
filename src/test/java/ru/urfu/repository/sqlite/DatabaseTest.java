@@ -2,13 +2,11 @@ package ru.urfu.repository.sqlite;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
 import ru.urfu.model.Sphere;
 
-import java.nio.file.Path;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -37,7 +35,6 @@ class DatabaseTest {
             );
 
 
-
     /**
      * Тестируем сохранение данных в оперативной памяти между операциями.
      */
@@ -59,7 +56,6 @@ class DatabaseTest {
     }
 
 
-
     /**
      * Тестируем откат транзакции при возникновении исключения.
      */
@@ -74,14 +70,14 @@ class DatabaseTest {
                     () -> database.inTransaction(connection -> {
                         try (PreparedStatement statement =
                                      connection.prepareStatement("""
-                                         
-                                             INSERT INTO users (id, created_at)
-                                         VALUES (?, strftime(
-                                             '%Y-%m-%dT%H:%M:%f',
-                                             'now',
-                                             '+3 hours'
-                                         ))
-                                         """)) {
+                                             
+                                                 INSERT INTO users (id, created_at)
+                                             VALUES (?, strftime(
+                                                 '%Y-%m-%dT%H:%M:%f',
+                                                 'now',
+                                                 '+3 hours'
+                                             ))
+                                             """)) {
                             statement.setString(1, userId.toString());
                             statement.executeUpdate();
                         }

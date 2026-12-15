@@ -1,9 +1,10 @@
 package ru.urfu;
 
 import ru.urfu.config.TelegramConfig;
-import ru.urfu.repository.sqlite.*;
-import ru.urfu.config.DatabaseConfig;
-//import ru.urfu.repository.sqlite.SqliteAccountMerger;
+import ru.urfu.repository.sqlite.Database;
+import ru.urfu.repository.sqlite.RepositoryException;
+import ru.urfu.repository.sqlite.SqliteMoodRepository;
+import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.transport.discord.DiscordBot;
 import ru.urfu.config.DiscordConfig;
 import ru.urfu.transport.telegram.TelegramBot;

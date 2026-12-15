@@ -17,7 +17,7 @@ public class UserService {
     private final UserRepository userRepository;
 
     /**
-     * Создает сервис для поиска, создания и связывания пользователей
+     * Создает сервис для поиска, создания пользователей
      * с аккаунтами платформ
      *
      * @param userRepository репозиторий для хранения и поиска пользователей

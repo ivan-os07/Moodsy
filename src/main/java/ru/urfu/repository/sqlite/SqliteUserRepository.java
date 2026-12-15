@@ -17,47 +17,8 @@ import java.util.*;
  */
 public class SqliteUserRepository implements UserRepository, AccountMerger {
     /**
-     * Пользователь по внутреннему UUID вместе со всеми его платформами
+     * SQL-запрос для добавления нового пользователя с текущим временем (UTC+3).
      */
-    private static final String SELECT_BY_ID ="""
-             WITH RECURSIVE
-                        ancestors(id) AS (
-                            SELECT id
-                            FROM users
-                            WHERE id = ?
-            
-                            UNION
-            
-                            SELECT links.owner_user_id
-                            FROM user_links links
-                            JOIN ancestors a ON links.linked_user_id = a.id
-                        ),
-                        root(id) AS (
-                            SELECT a.id
-                            FROM ancestors a
-                            WHERE NOT EXISTS (
-                                SELECT 1
-                                FROM user_links links
-                                WHERE links.linked_user_id = a.id
-                            )
-                            LIMIT 1
-                        ),
-                        group_users(id) AS (
-                            SELECT id
-                            FROM root
-            
-                            UNION
-            
-                            SELECT links.linked_user_id
-                            FROM user_links links
-                            JOIN group_users g ON links.owner_user_id = g.id
-                        )
-                        SELECT root.id, p.platform, p.platform_user_id
-                        FROM root
-                        LEFT JOIN group_users g ON 1 = 1
-                        LEFT JOIN platform_identities p ON p.user_id = g.id
-                        ORDER BY p.rowid
-            """;
     private static final String INSERT_USER_SQL = """
             INSERT INTO users (id, created_at)
             VALUES (?, strftime('%Y-%m-%dT%H:%M:%f', 'now', '+3 hours'))""";
@@ -114,9 +75,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
                 SELECT id
                 FROM users
                 WHERE id = ?
-
+            
                 UNION
-
+            
                 SELECT links.owner_user_id
                 FROM user_links links
                 JOIN ancestors a ON links.linked_user_id = a.id
@@ -139,9 +100,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
                 SELECT id
                 FROM users
                 WHERE id = ?
-
+            
                 UNION
-
+            
                 SELECT links.owner_user_id
                 FROM user_links links
                 JOIN ancestors a ON links.linked_user_id = a.id
@@ -159,9 +120,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             group_users(id) AS (
                 SELECT id
                 FROM root
-
+            
                 UNION
-
+            
                 SELECT links.linked_user_id
                 FROM user_links links
                 JOIN group_users g ON links.owner_user_id = g.id
@@ -169,48 +130,6 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             SELECT DISTINCT p.platform
             FROM group_users g
             JOIN platform_identities p ON p.user_id = g.id
-            """;
-    /**
-     * Запрос для проверки наличия платформы у любого участника группы.
-     */
-    private final String SELECT_HAS_PLATFORM = """
-            WITH RECURSIVE
-            ancestors(id) AS (
-                SELECT id
-                FROM users
-                WHERE id = ?
-
-                UNION
-
-                SELECT links.owner_user_id
-                FROM user_links links
-                JOIN ancestors a ON links.linked_user_id = a.id
-            ),
-            root(id) AS (
-                SELECT a.id
-                FROM ancestors a
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM user_links links
-                    WHERE links.linked_user_id = a.id
-                )
-                LIMIT 1
-            ),
-            group_users(id) AS (
-                SELECT id
-                FROM root
-
-                UNION
-
-                SELECT links.linked_user_id
-                FROM user_links links
-                JOIN group_users g ON links.owner_user_id = g.id
-            )
-            SELECT 1
-            FROM group_users g
-            JOIN platform_identities p ON p.user_id = g.id
-            WHERE p.platform = ?
-            LIMIT 1
             """;
     /**
      * Запрос для создания связи между двумя пользователями.
@@ -232,11 +151,12 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
     public SqliteUserRepository(Database database) {
         this.database = Objects.requireNonNull(database, "database не может быть null");
     }
+
     /**
      * Проверяет, существует ли пользователь с указанным
      * внутренним идентификатором
      *
-     * @param userId     внутренний идентификатор пользователя
+     * @param userId внутренний идентификатор пользователя
      * @return true, если существует
      */
     public boolean userExists(UUID userId) {
@@ -265,9 +185,9 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
     public User getOrCreate(PlatformIdentity identity) {
         Objects.requireNonNull(identity, "identity не может быть null");
         //Пользователь уже есть
-        Optional<User> exsisting = findByPlatformIdentity(identity);
-        if (exsisting.isPresent()) {
-            return exsisting.get();
+        Optional<User> existing = findByPlatformIdentity(identity);
+        if (existing.isPresent()) {
+            return existing.get();
         }
         return database.inTransaction(connection -> {
             Optional<User> concurrent = loadByIdentity(connection, identity);
@@ -318,12 +238,12 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
     }
 
 
-
     /**
      * Загружает пользователя и все его платформенные идентичности
      * по идентификатору аккаунта одной из подключенных платформ
+     *
      * @param connection открытое соединение с бд
-     * @param identity платформенная идентичность пользователя
+     * @param identity   платформенная идентичность пользователя
      * @return найденный пользователь или пустой список
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
@@ -336,11 +256,12 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             }
         }
     }
+
     /**
      * Находит корневого пользователя группы по внутреннему UUID.
      *
      * @param connection открытое соединение с базой данных
-     * @param userId внутренний UUID пользователя
+     * @param userId     внутренний UUID пользователя
      * @return UUID корневого пользователя или пустой Optional
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
@@ -364,11 +285,12 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
             }
         }
     }
+
     /**
      * Получает список платформ, используемых участниками группы.
      *
      * @param connection открытое соединение с базой данных
-     * @param userId UUID любого участника группы
+     * @param userId     UUID любого участника группы
      * @return список платформ группы
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
@@ -394,12 +316,13 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
 
         return platforms;
     }
+
     /**
      * Находит корневого пользователя и выбрасывает исключение,
      * если указанный пользователь не существует.
      *
      * @param connection открытое соединение с базой данных
-     * @param userId внутренний UUID пользователя
+     * @param userId     внутренний UUID пользователя
      * @return UUID корневого пользователя
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
@@ -412,12 +335,13 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
                         "Пользователь не найден: " + userId
                 ));
     }
+
     /**
      * Создает связь между двумя группами пользователей.
      *
-     * @param connection открытое соединение с базой данных
+     * @param connection  открытое соединение с базой данных
      * @param joiningRoot корень присоединяемой группы
-     * @param ownerRoot корень группы, к которой выполняется присоединение
+     * @param ownerRoot   корень группы, к которой выполняется присоединение
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
     private void insertUserLink(
@@ -459,40 +383,18 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
     }
 
     /**
-     * Находит внутренний UUID пользователя, которому принадлежит
-     * платформенная идентичность
-     * @param connection открытое соединение с базой данных
-     * @param identity платформенная идентичность для поиска
-     * @return UUID пользователя или пустой Optional
-     * @throws SQLException если ошибка во время SQL-запроса
-     */
-    private Optional<UUID> findOwner(Connection connection, PlatformIdentity identity) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT user_id FROM platform_identities "
-                        + "WHERE platform = ? AND platform_user_id = ?"
-        )) {
-            statement.setString(1, identity.platform().name());
-            statement.setString(2, identity.platformUserId());
-            try (ResultSet rs = statement.executeQuery()) {
-                return rs.next()
-                        ? Optional.of(UUID.fromString(rs.getString(1)))
-                        : Optional.empty();
-            }
-        }
-    }
-
-    /**
      * Проверяет, привязан ли к пользователю аккаунт указанной платформы
+     *
      * @param connection открытое соединение с базой данных
-     * @param userId внутренний UUID пользователя
-     * @param platform тип платформы
+     * @param userId     внутренний UUID пользователя
+     * @param platform   тип платформы
      * @return true, если у пользователя есть аккаунт указанной платформы
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
     private boolean hasPlatform(Connection connection, UUID userId, PlatformType platform) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT 1 FROM platform_identities WHERE user_id = ? AND platform = ?"
-        )){
+        )) {
             statement.setString(1, userId.toString());
             statement.setString(2, platform.name());
             try (ResultSet rs = statement.executeQuery()) {
@@ -503,15 +405,16 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
 
     /**
      * Сохраняет платформенную идентичность и связывает ее с пользователем
+     *
      * @param connection открытое соединение с бд
-     * @param userId внутренний идентификатор пользователя
-     * @param identity платформенная идентичность
+     * @param userId     внутренний идентификатор пользователя
+     * @param identity   платформенная идентичность
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
     private void insertIdentity(Connection connection, UUID userId, PlatformIdentity identity) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO platform_identities (platform, platform_user_id, user_id) VALUES (?, ?, ?)"
-        )){
+        )) {
             statement.setString(1, identity.platform().name());
             statement.setString(2, identity.platformUserId());
             statement.setString(3, userId.toString());
@@ -521,14 +424,15 @@ public class SqliteUserRepository implements UserRepository, AccountMerger {
 
     /**
      * Создает запись нового пользователя в таблице
+     *
      * @param connection открытое соединение с бд
-     * @param userId внутренний идентификатор пользователя
+     * @param userId     внутренний идентификатор пользователя
      * @throws SQLException если произошла ошибка выполнения SQL-запроса
      */
     private void insertUser(Connection connection, UUID userId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 INSERT_USER_SQL
-        )){
+        )) {
             statement.setString(1, userId.toString());
             statement.executeUpdate();
         }
