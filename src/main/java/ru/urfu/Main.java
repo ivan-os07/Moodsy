@@ -2,9 +2,7 @@ package ru.urfu;
 
 import ru.urfu.config.TelegramConfig;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.config.DatabaseConfig;
 import ru.urfu.repository.sqlite.RepositoryException;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
 import ru.urfu.repository.sqlite.SqliteMoodRepository;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.transport.discord.DiscordBot;
@@ -32,6 +30,7 @@ public class Main {
             tgConfig = new TelegramConfig();
         } catch (IllegalStateException e) {
             System.err.println(e.getMessage());
+            e.printStackTrace();
             return;
         }
         DiscordConfig dcConfig;
@@ -39,11 +38,12 @@ public class Main {
             dcConfig = new DiscordConfig();
         } catch (IllegalStateException e) {
             System.err.println(e.getMessage());
+            e.printStackTrace();
             return;
         }
         Database database;
         try {
-            database = new Database(new DatabaseConfig().getPath());
+            database = new Database();
         } catch (RepositoryException e) {
             System.err.println("Не удалось открыть базу данных" + e.getMessage());
             e.printStackTrace();
@@ -51,20 +51,21 @@ public class Main {
         }
 
         DiscordBot discordBot = null;
+        SqliteUserRepository userRepository = new SqliteUserRepository(database);
 
         try (database) {
             // время мск UTC+3
-            BotComposition composition = new BotComposition(
+            MoodsyBot bot = new MoodsyBot(
                     Clock.system(ZoneOffset.ofHours(3)),
                     new SqliteMoodRepository(database),
-                    new SqliteUserRepository(database),
-                    new SqliteAccountMerger(database)
+                    userRepository,
+                    userRepository
+
             );
             try {
                 if (dcConfig.getBotToken().isPresent()) {
                     try {
-                        discordBot = new DiscordBot(composition.getDispatcher(),
-                                composition.getUserService());
+                        discordBot = new DiscordBot(bot);
                         discordBot.start(dcConfig.getBotToken().get());
                     } catch (Exception e) {
                         System.err.println("Не удалось запустить discord бота");
@@ -77,8 +78,7 @@ public class Main {
                 // Использование try-with-resources гарантирует корректное закрытие ресурсов бота
                 try (TelegramBot telegramBot = new TelegramBot(
                         tgConfig.getBotToken(),
-                        composition.getDispatcher(),
-                        composition.getUserService()
+                        bot
                 )) {
                     telegramBot.start();
                 }

@@ -6,7 +6,6 @@ import ru.urfu.application.KeyboardRow;
 import ru.urfu.model.Sphere;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Создаёт универсальные клавиатуры для каждого шага диалога чекина.
@@ -34,29 +33,11 @@ public class CheckinKeyboardFactory {
     private final String CMD_APPROVE = "/approve";
 
     /**
-     * Формирует клавиатуру, соответствующую текущему шагу чекина.
-     *
-     * @param step шаг диалога чекина
-     * @return универсальная клавиатура с доступными действиями
-     * @throws NullPointerException если {@code step} равен {@code null}
-     */
-    public Keyboard create(CheckinStep step) {
-        Objects.requireNonNull(step, "step не может быть null");
-
-        return switch (step) {
-            case SCORE -> createScoreKeyboard();
-            case SPHERE -> createSphereKeyboard();
-            case NOTE -> createNoteKeyboard();
-            case PREVIEW -> createPreviewKeyboard();
-        };
-    }
-
-    /**
      * Создаёт клавиатуру для шага выбора оценки (от 1 до 10 и кнопка отмены).
      *
-     * @return клавиатура шага {@link CheckinStep#SCORE}
+     * @return клавиатура шага выбора оценки
      */
-    private Keyboard createScoreKeyboard() {
+    public Keyboard createScoreKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
                         new KeyboardButton("1", "1"),
@@ -81,9 +62,9 @@ public class CheckinKeyboardFactory {
     /**
      * Создаёт клавиатуру для шага выбора сферы (все доступные сферы и навигация).
      *
-     * @return клавиатура шага {@link CheckinStep#SPHERE}
+     * @return клавиатура шага выбора сферы
      */
-    private Keyboard createSphereKeyboard() {
+    public Keyboard createSphereKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
                         new KeyboardButton(Sphere.WORK.getDisplayName(), Sphere.WORK.getDisplayName()),
@@ -103,9 +84,9 @@ public class CheckinKeyboardFactory {
     /**
      * Создаёт клавиатуру для шага ввода заметки (пропуск и навигация).
      *
-     * @return клавиатура шага {@link CheckinStep#NOTE}
+     * @return клавиатура шага ввода заметки
      */
-    private Keyboard createNoteKeyboard() {
+    public Keyboard createNoteKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
                         new KeyboardButton("Пропустить", CMD_SKIP)
@@ -120,9 +101,9 @@ public class CheckinKeyboardFactory {
     /**
      * Создаёт клавиатуру для шага предпросмотра (сохранение, возврат и отмена).
      *
-     * @return клавиатура шага {@link CheckinStep#PREVIEW}
+     * @return клавиатура шага предпросмотра
      */
-    private Keyboard createPreviewKeyboard() {
+    public Keyboard createPreviewKeyboard() {
         return new Keyboard(List.of(
                 new KeyboardRow(List.of(
                         new KeyboardButton("✅ Сохранить", CMD_APPROVE)

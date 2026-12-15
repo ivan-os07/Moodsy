@@ -6,19 +6,24 @@ import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -57,28 +62,29 @@ class CommandDispatcherTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
         InMemoryMoodRepository repository = new InMemoryMoodRepository();
         InMemorySessionStore sessionStore = new InMemorySessionStore();
-        CheckinFsmHandler checkinFsmService = new CheckinFsmHandler(
-                repository,
-                clock,
-                new CheckinKeyboardFactory()
+        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        repository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        repository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        StatsFsmHandler statsFsmService = new StatsFsmHandler(
-                repository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
-        VerifyFsmHandler verifyFsmService = new VerifyFsmHandler(
-                new LinkService(new InMemoryLinkCodeStore(), (ownerUserId, joiningUserId) -> true),
-                new VerifyKeyboardFactory()
-        );
-        sessionCoordinator = new SessionCoordinator(
-                sessionStore,
-                checkinFsmService,
-                statsFsmService,
-                verifyFsmService
-        );
+        sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
 
         CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");
@@ -98,7 +104,7 @@ class CommandDispatcherTest {
         BotResponse response = dispatcher.handle(USER_ID, "/test");
 
         Assertions.assertEquals("answer test", response.text());
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertEquals(USER_ID, fakeCommand.getLastUserId());
         Assertions.assertEquals(1, fakeCommand.getCallCount());
     }
@@ -170,7 +176,7 @@ class CommandDispatcherTest {
         BotResponse response = dispatcher.handle(USER_ID, "week");
         Assertions.assertEquals("Записей нет, используйте /checkin", response.text()
         );
-        Assertions.assertTrue(response.keyboard().isEmpty());
+        Assertions.assertNull(response.keyboard());
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
     }
 
@@ -188,5 +194,30 @@ class CommandDispatcherTest {
 
         Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
         Assertions.assertTrue(sessionCoordinator.hasActiveSession(anotherUserId));
+    }
+
+    /**
+     * Проверяет, что /exit при активной сессии отменяет диалог
+     * независимо от регистра и пробелов по краям.
+     */
+    @Test
+    void testHandle_exitWithActiveSession_cancelsSession() {
+        dispatcher.handle(USER_ID, "/checkin");
+
+        BotResponse response = dispatcher.handle(USER_ID, "  /EXIT  ");
+
+        Assertions.assertEquals("Диалог отменён.", response.text());
+        Assertions.assertNull(response.keyboard());
+        Assertions.assertFalse(sessionCoordinator.hasActiveSession(USER_ID));
+    }
+
+    /**
+     * Проверяет, что /exit без активной сессии считается неизвестной командой.
+     */
+    @Test
+    void testHandle_exitWithoutSession_returnsUnknownCommand() {
+        BotResponse response = dispatcher.handle(USER_ID, "/exit");
+
+        Assertions.assertEquals("Неизвестная команда. Введите /help для справки.", response.text());
     }
 }

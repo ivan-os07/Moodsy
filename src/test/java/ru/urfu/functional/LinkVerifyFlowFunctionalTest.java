@@ -14,22 +14,26 @@ import ru.urfu.model.PlatformType;
 import ru.urfu.model.User;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.sqlite.Database;
-import ru.urfu.repository.sqlite.SqliteAccountMerger;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
-import ru.urfu.service.fsm.checkin.CheckinFsmHandler;
+import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
+import ru.urfu.service.fsm.stats.StatsEntryState;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
+import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
-import ru.urfu.service.link.InMemoryLinkCodeStore;
+import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -101,32 +105,33 @@ class LinkVerifyFlowFunctionalTest {
                 ZoneOffset.UTC
         );
         InMemoryMoodRepository moodRepository = new InMemoryMoodRepository();
-        CheckinFsmHandler checkinFsm = new CheckinFsmHandler(
-                moodRepository,
-                clock,
-                new CheckinKeyboardFactory()
-        );
-        StatsFsmHandler statsFsm = new StatsFsmHandler(
-                moodRepository,
-                new MoodAnalyticsService(),
-                clock,
-                new StatsFormatter(),
-                new StatsKeyboard()
-        );
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         LinkService linkService = new LinkService(
-                new InMemoryLinkCodeStore(),
-                new SqliteAccountMerger(database)
+                new LinkCodeStore(),
+                userRepository
         );
-        VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
-                linkService,
-                new VerifyKeyboardFactory()
+        Map<DialogType, DialogState> entryStates = Map.of(
+                DialogType.CHECKIN, new CheckinEntryState(
+                        sessionStore,
+                        moodRepository,
+                        clock,
+                        new CheckinKeyboardFactory()
+                ),
+                DialogType.STATS, new StatsEntryState(
+                        sessionStore,
+                        moodRepository,
+                        new MoodAnalyticsService(),
+                        clock,
+                        new StatsFormatter(),
+                        new StatsKeyboard()
+                ),
+                DialogType.VERIFY, new VerifyEntryState(
+                        sessionStore,
+                        linkService,
+                        new VerifyKeyboardFactory()
+                )
         );
-        SessionCoordinator sessionCoordinator = new SessionCoordinator(
-                new InMemorySessionStore(),
-                checkinFsm,
-                statsFsm,
-                verifyFsm
-        );
+        SessionCoordinator sessionCoordinator = new SessionCoordinator(sessionStore, entryStates);
         CommandRegistry registry = new CommandRegistry();
         registry.register(new LinkCommand(linkService));
         registry.register(new VerifyCommand(sessionCoordinator));
@@ -173,9 +178,17 @@ class LinkVerifyFlowFunctionalTest {
                 verifyStart.text()
         );
         Assertions.assertEquals(SUCCESS_MESSAGE, success.text());
-        Assertions.assertTrue(userRepository.findById(joiningId).isEmpty());
 
-        User owner = userRepository.findById(ownerId).orElseThrow();
+        User owner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram")
+        ).orElseThrow();
+
+        User linkedUser = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
+        ).orElseThrow();
+
+        Assertions.assertEquals(ownerId, owner.getId());
+        Assertions.assertEquals(ownerId, linkedUser.getId());
 
         Assertions.assertEquals(2, owner.getPlatforms().size());
         Assertions.assertTrue(owner.getPlatforms().contains(
@@ -184,6 +197,9 @@ class LinkVerifyFlowFunctionalTest {
         Assertions.assertTrue(owner.getPlatforms().contains(
                 new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
         ));
+
+        // Исходная запись пользователя сохраняется в БД.
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -197,7 +213,7 @@ class LinkVerifyFlowFunctionalTest {
         BotResponse invalid = dispatcher.handle(joiningId, "не-код");
 
         Assertions.assertEquals(CODE_ERROR, invalid.text());
-        Assertions.assertTrue(invalid.keyboard().isPresent());
+        Assertions.assertNotNull(invalid.keyboard());
 
         BotResponse exit = dispatcher.handle(joiningId, "/exit_verify");
 
@@ -205,7 +221,7 @@ class LinkVerifyFlowFunctionalTest {
                 "Вы вышли из режима добавления платформы",
                 exit.text()
         );
-        Assertions.assertTrue(userRepository.findById(joiningId).isPresent());
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -223,8 +239,8 @@ class LinkVerifyFlowFunctionalTest {
                 "Ошибка: нельзя привязать аккаунт к самому себе",
                 response.text()
         );
-        Assertions.assertTrue(userRepository.findById(ownerId).isPresent());
-        Assertions.assertTrue(userRepository.findById(joiningId).isPresent());
+        Assertions.assertTrue(userRepository.userExists(ownerId));
+        Assertions.assertTrue(userRepository.userExists(joiningId));
     }
 
     /**
@@ -259,15 +275,22 @@ class LinkVerifyFlowFunctionalTest {
 
         Assertions.assertEquals(SUCCESS_MESSAGE, firstSuccess.text());
         Assertions.assertEquals(SUCCESS_MESSAGE, secondSuccess.text());
-        Assertions.assertTrue(userRepository.findById(joiningId).isEmpty());
-        Assertions.assertTrue(userRepository.findById(secondJoiningId).isEmpty());
-        Assertions.assertTrue(userRepository.findById(ownerId)
-                .orElseThrow()
-                .getPlatforms()
-                .contains(new PlatformIdentity(PlatformType.DISCORD, "joining-discord")));
-        Assertions.assertTrue(userRepository.findById(secondOwnerId)
-                .orElseThrow()
-                .getPlatforms()
-                .contains(new PlatformIdentity(PlatformType.DISCORD, "joining-discord-2")));
+        Assertions.assertTrue(userRepository.userExists(joiningId));
+        Assertions.assertTrue(userRepository.userExists(secondJoiningId));
+        User firstOwner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram")
+        ).orElseThrow();
+
+        User secondOwner = userRepository.findByPlatformIdentity(
+                new PlatformIdentity(PlatformType.TELEGRAM, "owner-telegram-2")
+        ).orElseThrow();
+
+        Assertions.assertTrue(firstOwner.getPlatforms().contains(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord")
+        ));
+
+        Assertions.assertTrue(secondOwner.getPlatforms().contains(
+                new PlatformIdentity(PlatformType.DISCORD, "joining-discord-2")
+        ));
     }
 }

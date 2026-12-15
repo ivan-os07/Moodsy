@@ -1,25 +1,23 @@
 package ru.urfu.application;
 
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Единый ответ ядра бота для транспортного слоя:
- * текст сообщения и опциональная клавиатура.
+ * текст сообщения и необязательная клавиатура.
  *
  * @param text     текст ответа пользователю
- * @param keyboard клавиатура для отображения, если она нужна
+ * @param keyboard клавиатура для отображения; {@code null}, если клавиатура не нужна
  */
-public record BotResponse(String text, Optional<Keyboard> keyboard) {
+public record BotResponse(String text, Keyboard keyboard) {
 
     /**
-     * Проверяет обязательные поля ответа.
+     * Проверяет обязательное поле текста ответа.
      *
-     * @throws NullPointerException если {@code text} или {@code keyboard} равны {@code null}
+     * @throws NullPointerException если {@code text} равен {@code null}
      */
     public BotResponse {
         Objects.requireNonNull(text, "text не может быть null");
-        Objects.requireNonNull(keyboard, "keyboard не может быть null");
     }
 
     /**
@@ -29,17 +27,6 @@ public record BotResponse(String text, Optional<Keyboard> keyboard) {
      * @throws NullPointerException если {@code text} равен {@code null}
      */
     public BotResponse(String text) {
-        this(text, Optional.empty());
-    }
-
-    /**
-     * Создаёт ответ с текстом и клавиатурой.
-     *
-     * @param text     текст ответа пользователю
-     * @param keyboard клавиатура для отображения
-     * @throws NullPointerException если {@code text} или {@code keyboard} равны {@code null}
-     */
-    public BotResponse(String text, Keyboard keyboard) {
-        this(text, Optional.of(Objects.requireNonNull(keyboard, "keyboard не может быть null")));
+        this(text, null);
     }
 }
