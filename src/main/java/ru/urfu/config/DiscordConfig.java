@@ -13,9 +13,9 @@ public class DiscordConfig {
      */
     private static final String ENV_DISCORD_TOKEN = "DISCORD_TOKEN";
     /**
-     * Токен для доступа
+     * Токен для доступа; {@code null}, если не задан
      */
-    private final Optional<String> botToken;
+    private final String botToken;
     /**
      * Читает настройки из OC
      */
@@ -28,13 +28,15 @@ public class DiscordConfig {
     public DiscordConfig(Function<String, String> envProvider) {
         String token = envProvider.apply(ENV_DISCORD_TOKEN);
         this.botToken = token == null || token.isBlank()
-                ? Optional.empty()
-                : Optional.of(token.trim());
+                ? null
+                : token.trim();
     }
     /**
-     * Возвращает токен Discord-бота
+     * Возвращает токен Discord-бота.
+     *
+     * @return {@link Optional} с токеном или пустой {@link Optional}, если токен не задан
      */
     public Optional<String> getBotToken() {
-        return botToken;
+        return Optional.ofNullable(botToken);
     }
 }

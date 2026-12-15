@@ -87,7 +87,7 @@ class VerifyCommandTest {
                 new StatsFormatter(),
                 new StatsKeyboard()
         );
-        AccountMerger accountMerger = (ownerUserId, joiningUserId) -> true;
+        AccountMerger accountMerger = (_, _) -> true;
         VerifyFsmHandler verifyFsm = new VerifyFsmHandler(
                 new LinkService(new LinkCodeStore(), accountMerger),
                 new VerifyKeyboardFactory()

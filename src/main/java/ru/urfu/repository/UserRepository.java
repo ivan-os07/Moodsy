@@ -3,9 +3,7 @@ package ru.urfu.repository;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.User;
 
-import java.sql.SQLException;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Контракт хранения пользователей и списка их привязанных платформ
@@ -31,7 +29,6 @@ public interface UserRepository {
      * @throws NullPointerException если identity равен null
      */
     User getOrCreate(PlatformIdentity identity);
-
 
 
 }
