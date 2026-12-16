@@ -3,6 +3,7 @@ package ru.urfu;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.FieldSource;
 import ru.urfu.commands.CommandDispatcher;
 
@@ -18,20 +19,33 @@ import java.util.UUID;
  */
 class BotCompositionTest {
     /**
-     * Сообщение о неизвестной команде.
+     * Зарегистрированные команды.
      */
-    private final String UNKNOWN = "Неизвестная команда";
-
-    /**
-     * Зарегистрированные команды
-     * Static необходим для FieldSource (этот метод принимает только static)
-     */
-    private final static List<String> COMMANDS = List.of(
+    private final List<String> COMMANDS = List.of(
             "/start",
             "/help",
             "/checkin",
             "/history",
             "/stats"
+    );
+
+    /**
+     * Пары «команда — ожидаемый точный ответ» для проверки подключения команд.
+     * Static необходим для FieldSource (этот метод принимает только static).
+     */
+    private static final List<Arguments> COMMAND_RESPONSES = List.of(
+            Arguments.of("/start", "Добро пожаловать!"),
+            Arguments.of("/help", """
+                    Привет! Я бот Moodsy
+                    /start - Начать работу
+                    /help - Получить помощь и список команд
+                    /checkin - Пошаговая отметка настроения
+                    /stats - Получить статистику своих отметок
+                    /history - Показать историю отметок
+                    """),
+            Arguments.of("/checkin", "Введите оценку от 1 до 10"),
+            Arguments.of("/history", "История пуста. Попробуйте использовать команду /checkin"),
+            Arguments.of("/stats", "Выберите период статистики:")
     );
 
 
@@ -44,18 +58,20 @@ class BotCompositionTest {
             ));
 
     /**
-     * Проверка, что все команды подключены
+     * Проверка, что все команды подключены и возвращают ожидаемый ответ.
      *
-     * @param key команда
+     * @param key           команда
+     * @param expectedReply ожидаемый ответ бота
      */
     @ParameterizedTest
-    @FieldSource("COMMANDS")
-    void commandIsConnected(String key) {
+    @FieldSource("COMMAND_RESPONSES")
+    void commandIsConnected(String key, String expectedReply) {
         String reply = composition.getDispatcher().handle(UUID.randomUUID(), key).text();
 
-        Assertions.assertFalse(
-                reply.contains(UNKNOWN),
-                "Команда не подключена: " + key
+        Assertions.assertEquals(
+                expectedReply,
+                reply,
+                "Команда не подключена или вернула неожиданный ответ: " + key
         );
     }
 
@@ -82,7 +98,13 @@ class BotCompositionTest {
 
         String reply = composition.getDispatcher().handle(user, "7").text();
 
-        Assertions.assertFalse(reply.contains(UNKNOWN), "Диспетчер не видит сессию чекина");
+        Assertions.assertEquals(
+                """
+                        Выберите сферу из предложенных:
+                        Дела, Общение, Здоровье, Отдых
+                        """,
+                reply
+        );
     }
 
 
@@ -94,10 +116,9 @@ class BotCompositionTest {
         UUID user = UUID.randomUUID();
         CommandDispatcher dispatcher = composition.getDispatcher();
 
-        Assertions.assertTrue(dispatcher
-                .handle(user, "/history")
-                .text()
-                .contains("История пуста")
+        Assertions.assertEquals(
+                "История пуста. Попробуйте использовать команду /checkin",
+                dispatcher.handle(user, "/history").text()
         );
 
         dispatcher.handle(user, "/checkin");
@@ -107,6 +128,10 @@ class BotCompositionTest {
         dispatcher.handle(user, "/approve");
 
         String history = dispatcher.handle(user, "/history").text();
-        Assertions.assertTrue(history.contains("7/10"));
+        String expectedHistory = " \uD83D\uDCC5 Ваша история записей:\n"
+                + "01.01.2026\n"
+                + "15:00 - 7/10 - Дела\n"
+                + "Заметка: много тикетов";
+        Assertions.assertEquals(expectedHistory, history);
     }
 }

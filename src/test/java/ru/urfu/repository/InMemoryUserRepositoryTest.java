@@ -35,7 +35,9 @@ class InMemoryUserRepositoryTest {
     private final PlatformIdentity telegramSecondIdentity =
             new PlatformIdentity(PlatformType.TELEGRAM, "telegram-456");
 
-
+    /**
+     * Создаёт пустой репозиторий пользователей перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryUserRepository();

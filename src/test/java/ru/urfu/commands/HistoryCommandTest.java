@@ -29,6 +29,9 @@ class HistoryCommandTest {
      */
     private final UUID userId = UUID.fromString("00000000-0000-0000-0000-000000006767");
 
+    /**
+     * Создаёт репозиторий и команду /history перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryMoodRepository();
@@ -75,7 +78,6 @@ class HistoryCommandTest {
                 11.10.2026
                 13:12 - 1/10 - Дела""";
         Assertions.assertEquals(expected2, response2.text());
-        Assertions.assertFalse(response2.text().contains("10.10.2026 10:10 - 10/10"));
     }
 
     /**

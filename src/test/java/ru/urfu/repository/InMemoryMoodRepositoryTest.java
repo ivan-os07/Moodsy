@@ -37,6 +37,9 @@ class InMemoryMoodRepositoryTest {
      */
     private final MoodEntry thirdEntry = new MoodEntry(LocalDateTime.of(2026, 10, 12, 12, 12), 1, Sphere.WORK, "");
 
+    /**
+     * Создаёт пустой репозиторий отметок перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryMoodRepository();
@@ -171,6 +174,10 @@ class InMemoryMoodRepositoryTest {
         Assertions.assertEquals("Начало периода должно быть раньше конца",
                 exceptionEndExclusive.getMessage());
     }
+
+    /**
+     * Проверяет, что {@code findByPeriod} отклоняет {@code null}-аргументы.
+     */
     @Test
     void testFindByPeriodRejectsNullArguments(){
         LocalDateTime from = LocalDateTime.of(2026, 11, 1, 0, 0);

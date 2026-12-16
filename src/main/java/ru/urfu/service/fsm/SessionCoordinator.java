@@ -1,7 +1,9 @@
 package ru.urfu.service.fsm;
 
 import ru.urfu.application.BotResponse;
+import ru.urfu.service.fsm.checkin.CheckinHandler;
 import ru.urfu.service.fsm.checkin.CheckinSession;
+import ru.urfu.service.fsm.stats.StatsHandler;
 import ru.urfu.service.fsm.stats.StatsSession;
 
 import java.util.Objects;
@@ -9,10 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Координатор FSM.
- * Владеет хранилищем,
- * сам управляет стартом/перезаписью/глобальной отменой,
- * маршрутизирует ввод в нужный сценарий по типу сессии
+ * Координатор диалоговых сессий.
+ * Маршрутизирует ввод в нужный обработчик по типу сессии и обрабатывает глобальную отмену /exit.
  */
 public class SessionCoordinator {
 
@@ -37,25 +37,25 @@ public class SessionCoordinator {
     private final SessionStore sessionStore;
 
     /**
-     * Сервис чекина.
+     * Обработчик диалога чекина.
      */
-    private final FsmHandler<CheckinSession> checkinHandler;
+    private final CheckinHandler checkinHandler;
 
     /**
-     * Сервис статистики.
+     * Обработчик диалога статистики.
      */
-    private final FsmHandler<StatsSession> statsHandler;
+    private final StatsHandler statsHandler;
 
 
     /**
-     * Создаёт сервис координатора.
+     * Создаёт координатор диалоговых сессий.
      *
-     * @param sessionStore хранилище открытых сессий
-     * @param checkinHandler   обработчик чекина
-     * @param statsHandler     обработчик статистики
+     * @param sessionStore   хранилище открытых сессий
+     * @param checkinHandler обработчик чекина
+     * @param statsHandler   обработчик статистики
      * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public SessionCoordinator(SessionStore sessionStore, FsmHandler<CheckinSession> checkinHandler, FsmHandler<StatsSession> statsHandler) {
+    public SessionCoordinator(SessionStore sessionStore, CheckinHandler checkinHandler, StatsHandler statsHandler) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
         this.checkinHandler = Objects.requireNonNull(checkinHandler, "checkinHandler не может быть null");
         this.statsHandler = Objects.requireNonNull(statsHandler, "statsHandler не может быть null");
@@ -74,11 +74,10 @@ public class SessionCoordinator {
         Objects.requireNonNull(userId, "userId не может быть null");
         Objects.requireNonNull(dialogType, "dialogType не может быть null");
 
-        StepTransition transition = switch (dialogType) {
+        return switch (dialogType) {
             case CHECKIN -> checkinHandler.start(userId);
             case STATS -> statsHandler.start(userId);
         };
-        return applyTransition(userId, transition);
     }
 
 
@@ -105,7 +104,7 @@ public class SessionCoordinator {
             return new BotResponse(CANCELLED);
         }
 
-        StepTransition transition = switch (current.get()) {
+        return switch (current.get()) {
             case CheckinSession session -> checkinHandler.handle(session, normalized);
             case StatsSession session -> statsHandler.handle(session, normalized);
 
@@ -113,7 +112,6 @@ public class SessionCoordinator {
                     "Неподдерживаемый тип сессии: " + current.get().getClass().getName()
             );
         };
-        return applyTransition(userId, transition);
     }
 
     /**
@@ -137,22 +135,5 @@ public class SessionCoordinator {
     public void cancel(UUID userId) {
         Objects.requireNonNull(userId, "userId не может быть null");
         sessionStore.remove(userId);
-    }
-
-    /**
-     * Применяет результат перехода к хранилищу сессий и возвращает ответ пользователю.
-     *
-     * @param userId     идентификатор пользователя
-     * @param transition результат обработки шага
-     * @return ответ пользователю
-     */
-    private BotResponse applyTransition(UUID userId, StepTransition transition) {
-        Objects.requireNonNull(transition, "transition не может быть null");
-        if (transition.nextSession().isPresent()) {
-            sessionStore.save(transition.nextSession().get());
-        } else {
-            sessionStore.remove(userId);
-        }
-        return transition.response();
     }
 }

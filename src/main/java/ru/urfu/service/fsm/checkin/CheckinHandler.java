@@ -4,8 +4,7 @@ import ru.urfu.application.BotResponse;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.MoodRepository;
-import ru.urfu.service.fsm.FsmHandler;
-import ru.urfu.service.fsm.StepTransition;
+import ru.urfu.service.fsm.SessionStore;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -20,7 +19,7 @@ import java.util.*;
  *     <li>Сохраняет готовую запись в репозиторий</li>
  * </ul>
  */
-public class CheckinHandler implements FsmHandler<CheckinSession> {
+public class CheckinHandler {
 
     /**
      * Команда возврата на предыдущий шаг.
@@ -127,29 +126,50 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
     private final CheckinKeyboardFactory keyboardFactory;
 
     /**
+     * Хранилище открытых диалоговых сессий.
+     */
+    private final SessionStore sessionStore;
+
+    /**
      * Создаёт сервис диалога чекина.
      *
      * @param moodRepository  репозиторий записей настроения
      * @param clock           источник времени; время приводится к московскому (UTC+3)
      * @param keyboardFactory фабрика клавиатур для шагов чекина
+     * @param sessionStore    хранилище открытых диалоговых сессий
      */
     public CheckinHandler(
             MoodRepository moodRepository,
             Clock clock,
-            CheckinKeyboardFactory keyboardFactory
+            CheckinKeyboardFactory keyboardFactory,
+            SessionStore sessionStore
     ) {
         this.moodRepository = Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
         this.clock = Objects.requireNonNull(clock, "clock не может быть null").withZone(ZoneOffset.ofHours(3));
         this.keyboardFactory = Objects.requireNonNull(keyboardFactory, "keyboardFactory не может быть null");
+        this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
     }
 
-    @Override
-    public StepTransition start(UUID userId) {
+    /**
+     * Запускает новый диалог чекина, сохраняет начальную сессию и возвращает первый шаг.
+     *
+     * @param userId идентификатор пользователя
+     * @return ответ первого шага диалога
+     * @throws NullPointerException если {@code userId} равен {@code null}
+     */
+    public BotResponse start(UUID userId) {
         return continueStep(SCORE_PROMPT, new CheckinSession(userId));
     }
 
-    @Override
-    public StepTransition handle(CheckinSession session, String text) {
+    /**
+     * Обрабатывает ввод пользователя в рамках его текущей сессии чекина.
+     *
+     * @param session текущая сессия диалога чекина
+     * @param text    текст сообщения или значение нажатой кнопки
+     * @return ответ на текущий шаг диалога
+     * @throws NullPointerException если {@code session} равна {@code null}
+     */
+    public BotResponse handle(CheckinSession session, String text) {
         Objects.requireNonNull(session, "session не может быть null");
 
         String input = text == null ? "" : text.trim();
@@ -176,12 +196,12 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
      * @param command ввод пользователя в нижнем регистре
      * @return сообщение по результату
      */
-    private StepTransition handlePreview(CheckinSession session, String command) {
+    private BotResponse handlePreview(CheckinSession session, String command) {
         if (CMD_APPROVE.equals(command)) {
             return handleApprove(session);
         }
         if (CMD_REJECT.equals(command)) {
-            return finishStep(EXITED);
+            return finishStep(session.userId(), EXITED);
         }
         return continueStep(PREVIEW_HINT, session);
     }
@@ -193,7 +213,7 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
      * @param text    введённый текст
      * @return приглашение ввести сферу или сообщение об ошибке
      */
-    private StepTransition handleScore(CheckinSession session, String text) {
+    private BotResponse handleScore(CheckinSession session, String text) {
         // тк мы приняли сессию, то она точно не пуста (мы проверили ее в handle)
         int score;
         try {
@@ -222,7 +242,7 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
      * @param text    введённый текст
      * @return приглашение ввести заметку или сообщение об ошибке
      */
-    private StepTransition handleSphere(CheckinSession session, String text) {
+    private BotResponse handleSphere(CheckinSession session, String text) {
         // тк мы приняли сессию, то она точно не пуста (мы проверили ее в handle)
         if (text.startsWith("/")) {
             return continueStep(UNKNOWN_COMMAND, session);
@@ -245,7 +265,7 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
      * @param text    введённый текст
      * @return текст карточки предпросмотра или сообщение об ошибке
      */
-    private StepTransition handleNote(CheckinSession session, String text) {
+    private BotResponse handleNote(CheckinSession session, String text) {
         if (text.startsWith("/")) {
             return continueStep(UNKNOWN_COMMAND, session);
         }
@@ -261,7 +281,7 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
      * @param session текущая сессия
      * @return сообщение о сохранении записи
      */
-    private StepTransition handleApprove(CheckinSession session) {
+    private BotResponse handleApprove(CheckinSession session) {
         MoodEntry entry = new MoodEntry(
                 LocalDateTime.now(clock),
                 session.score(),
@@ -269,14 +289,14 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
                 session.note()
         );
         moodRepository.save(session.userId(), entry);
-        return finishStep(SAVED);
+        return finishStep(session.userId(), SAVED);
     }
 
 
     /**
      * Переводит диалог на предыдущий шаг.
      */
-    private StepTransition handleBack(CheckinSession session) {
+    private BotResponse handleBack(CheckinSession session) {
         return switch (session.step()) {
             case SCORE -> continueStep(FIRST_STEP, session);
             case SPHERE -> continueStep(SCORE_PROMPT, session.withStep(CheckinStep.SCORE));
@@ -288,7 +308,7 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
     /**
      * Обрабатывает команду /skip (доступна только на шаге NOTE).
      */
-    private StepTransition handleSkip(CheckinSession session) {
+    private BotResponse handleSkip(CheckinSession session) {
         if (session.step() != CheckinStep.NOTE) {
             String message = session.step() == CheckinStep.PREVIEW
                     ? SKIP_ERROR + '\n' + PREVIEW_HINT
@@ -341,17 +361,26 @@ public class CheckinHandler implements FsmHandler<CheckinSession> {
     }
 
     /**
-     * Формирует переход с сохранением сессии и клавиатурой для её шага.
+     * Сохраняет обновлённую сессию и формирует ответ с клавиатурой для текущего шага.
+     *
+     * @param text        текст ответа пользователю
+     * @param nextSession новое состояние сессии
+     * @return ответ бота с клавиатурой шага
      */
-    private StepTransition continueStep(String text, CheckinSession nextSession) {
-        BotResponse response = new BotResponse(text, keyboardFactory.create(nextSession.step()));
-        return new StepTransition(response, nextSession);
+    private BotResponse continueStep(String text, CheckinSession nextSession) {
+        sessionStore.save(nextSession);
+        return new BotResponse(text, keyboardFactory.create(nextSession.step()));
     }
 
     /**
-     * Формирует завершающий переход без клавиатуры и без следующей сессии.
+     * Удаляет сессию пользователя и формирует завершающий ответ без клавиатуры.
+     *
+     * @param userId идентификатор пользователя
+     * @param text   текст завершающего ответа
+     * @return ответ бота без клавиатуры
      */
-    private StepTransition finishStep(String text) {
-        return new StepTransition(new BotResponse(text));
+    private BotResponse finishStep(UUID userId, String text) {
+        sessionStore.remove(userId);
+        return new BotResponse(text);
     }
 }

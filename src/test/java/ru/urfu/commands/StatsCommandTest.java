@@ -52,20 +52,23 @@ public class StatsCommandTest {
                 ZoneId.of("Europe/Moscow")
         );
         InMemoryMoodRepository moodRepository = new InMemoryMoodRepository();
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         StatsHandler statsHandler = new StatsHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
-                new StatsKeyboard()
+                new StatsKeyboard(),
+                sessionStore
         );
         CheckinHandler checkinHandler = new CheckinHandler(
                 moodRepository,
                 clock,
-                new CheckinKeyboardFactory()
+                new CheckinKeyboardFactory(),
+                sessionStore
         );
         sessionCoordinator = new SessionCoordinator(
-                new InMemorySessionStore(),
+                sessionStore,
                 checkinHandler,
                 statsHandler
         );

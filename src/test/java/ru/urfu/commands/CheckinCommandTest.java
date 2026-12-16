@@ -61,14 +61,16 @@ class CheckinCommandTest {
         CheckinHandler checkinHandler = new CheckinHandler(
                 moodRepository,
                 clock,
-                new CheckinKeyboardFactory()
+                new CheckinKeyboardFactory(),
+                sessionStore
         );
         StatsHandler statsHandler = new StatsHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
-                new StatsKeyboard()
+                new StatsKeyboard(),
+                sessionStore
         );
         sessionCoordinator = new SessionCoordinator(sessionStore, checkinHandler, statsHandler);
         command = new CheckinCommand(sessionCoordinator);
