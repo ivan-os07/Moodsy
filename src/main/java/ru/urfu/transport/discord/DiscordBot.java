@@ -3,6 +3,7 @@ package ru.urfu.transport.discord;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
@@ -39,7 +40,7 @@ public class DiscordBot extends ListenerAdapter {
      */
     private final MoodsyBot bot;
     /**
-     *
+     * Разбивает и обрезает текст ответа под ограничения Discord.
      */
     private final DiscordMessageText messageText = new DiscordMessageText();
     /**
@@ -103,7 +104,7 @@ public class DiscordBot extends ListenerAdapter {
 
                 List<String> parts = messageText.split(
                         response.text(),
-                        messageText.MAX_LENGTH
+                        DiscordMessageText.MAX_LENGTH
                 );
 
                 List<ActionRow> rows = createKeyboardRows(response);
@@ -165,7 +166,7 @@ public class DiscordBot extends ListenerAdapter {
             BotResponse response = handle(event.getAuthor().getId(),
                     text);
             List<String> parts = messageText.split(response.text(),
-                    messageText.MAX_LENGTH);
+                    DiscordMessageText.MAX_LENGTH);
             List<ActionRow> rows = createKeyboardRows(response);
 
             for (int i = 0; i < parts.size(); i++) {
@@ -181,8 +182,9 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /**
-     * Создает слеш-команды
-     * @return
+     * Создаёт слеш-команды.
+     *
+     * @return список описаний слеш-команд для регистрации в Discord
      */
     private List<SlashCommandData> createSlashCommands() {
         return List.of(
@@ -197,10 +199,12 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /**
+     * Создаёт описание одной слеш-команды для личных сообщений
+     * с необязательным параметром аргументов.
      *
-     * @param name имя
-     * @param description описание
-     * @return
+     * @param name        имя команды
+     * @param description описание команды
+     * @return описание слеш-команды
      */
     private SlashCommandData createSlashCommand(String name, String description) {
         return Commands.slash(name, description)
@@ -227,11 +231,15 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /**
-     * Отсылает остальные части длинного сообщения, кнопки прикрепляются к последней части
+     * Отсылает остальные части длинного сообщения, кнопки прикрепляются к последней части.
+     *
+     * @param hook  контекст отложенного ответа на взаимодействие
+     * @param parts части разбитого сообщения
+     * @param rows  строки кнопок клавиатуры
      */
     private void sendRemainingParts(InteractionHook hook, List<String> parts, List<ActionRow> rows) {
         for (int i = 1; i < parts.size(); i++) {
-            WebhookMessageCreateAction message = hook.sendMessage(parts.get(i));
+            WebhookMessageCreateAction<Message> message = hook.sendMessage(parts.get(i));
             if (i == parts.size() - 1 && !rows.isEmpty()) {
                 message.setComponents(rows);
             }

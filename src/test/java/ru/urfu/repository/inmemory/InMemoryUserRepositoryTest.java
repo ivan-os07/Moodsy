@@ -30,6 +30,9 @@ class InMemoryUserRepositoryTest {
             new PlatformIdentity(PlatformType.DISCORD, "discord-456");
 
 
+    /**
+     * Создаёт чистый in-memory репозиторий пользователей перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryUserRepository();

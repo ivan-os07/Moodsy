@@ -45,7 +45,7 @@ public class Main {
         try {
             database = new Database();
         } catch (RepositoryException e) {
-            System.err.println("Не удалось открыть базу данных" + e.getMessage());
+            System.err.println("Не удалось открыть базу данных: " + e.getMessage());
             e.printStackTrace();
             return;
         }
