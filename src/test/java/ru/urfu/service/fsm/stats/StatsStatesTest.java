@@ -46,10 +46,6 @@ class StatsStatesTest {
      */
     private MoodAnalyticsService analyticsService;
 
-    /**
-     * Форматтер статистики.
-     */
-    private StatsFormatter statsFormatter;
 
     /**
      * Фабрика клавиатуры выбора периода.
@@ -81,10 +77,9 @@ class StatsStatesTest {
                 ZoneOffset.ofHours(3)
         );
         analyticsService = new MoodAnalyticsService();
-        statsFormatter = new StatsFormatter();
         statsKeyboard = new StatsKeyboard();
         entryState = new StatsEntryState(
-                sessionStore, repository, analyticsService, clock, statsFormatter, statsKeyboard
+                sessionStore, repository, analyticsService, clock, statsKeyboard
         );
     }
 
@@ -276,7 +271,7 @@ class StatsStatesTest {
         repository.save(userId, entry("2026-11-02T10:00", 6, Sphere.HEALTH));
 
         StatsPeriodState periodState = new StatsPeriodState(
-                sessionStore, repository, analyticsService, clock, statsFormatter, statsKeyboard
+                sessionStore, repository, analyticsService, clock,  statsKeyboard
         );
 
         BotResponse anotherUserResponse = periodState.handle(anotherUserId, "week");

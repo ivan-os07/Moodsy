@@ -6,7 +6,6 @@ import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
-import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.verify.VerifyEntryState;
 import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
@@ -76,7 +75,6 @@ public class SessionService {
                         moodRepository,
                         analyticsService,
                         clock,
-                        new StatsFormatter(),
                         new StatsKeyboard()
                 ),
                 DialogType.VERIFY, new VerifyEntryState(
