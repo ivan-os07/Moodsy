@@ -63,7 +63,7 @@ public class SessionService {
 
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
         /* см замечание про инвариантность
-        (очевидно, что без enum-a мы не зарегистрируем команду)*/
+        (очевидно, что без DialogType.NAME мы не зарегистрируем команду)*/
         this.entryStates = Map.of(
                 DialogType.CHECKIN, new CheckinEntryState(
                         sessionStore,
