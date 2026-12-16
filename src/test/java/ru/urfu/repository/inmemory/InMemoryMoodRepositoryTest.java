@@ -37,6 +37,9 @@ class InMemoryMoodRepositoryTest {
      */
     private final MoodEntry thirdEntry = new MoodEntry(LocalDateTime.of(2026, 10, 12, 12, 12), 1, Sphere.WORK, "");
 
+    /**
+     * Создаёт чистый in-memory репозиторий отметок перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryMoodRepository();

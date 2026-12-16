@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.FieldSource;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
@@ -17,17 +18,13 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Интеграционные тесты {@link MoodsyBot}: проверяют работу точки входа бота
  * вместе с командами, FSM и SQLite-хранилищем без транспортного слоя.
  */
 class MoodsyBotTest {
-
-    /**
-     * Сообщение о неизвестной команде.
-     */
-    private static final String UNKNOWN = "Неизвестная команда";
 
     /**
      * Префикс сообщения с кодом привязки платформы.
@@ -37,9 +34,8 @@ class MoodsyBotTest {
 
     /**
      * Зарегистрированные команды.
-     * Static необходим для FieldSource (этот метод принимает только static).
      */
-    private static final List<String> COMMANDS = List.of(
+    private final List<String> COMMANDS = List.of(
             "/start",
             "/help",
             "/checkin",
@@ -47,6 +43,28 @@ class MoodsyBotTest {
             "/stats",
             "/link",
             "/verify"
+    );
+
+    /**
+     * Пары «команда — ожидаемый точный ответ» для проверки подключения команд.
+     * Static необходим для FieldSource (этот метод принимает только static).
+     */
+    private static final List<Arguments> COMMAND_RESPONSES = List.of(
+            Arguments.of("/start", "Добро пожаловать!"),
+            Arguments.of("/help", """
+                    Привет! Я бот Moodsy
+                    /start - Начать работу
+                    /help - Получить помощь и список команд
+                    /checkin - Пошаговая отметка настроения
+                    /stats - Получить статистику своих отметок
+                    /history - Показать историю отметок
+                    /link - Получить код для подключения новой платформы
+                    /verify - Подключить текущую платформу по коду
+                    """),
+            Arguments.of("/checkin", "Введите оценку от 1 до 10"),
+            Arguments.of("/history", "История пуста. Попробуйте использовать команду /checkin"),
+            Arguments.of("/stats", "Выберите период статистики:"),
+            Arguments.of("/verify", "Для привязки новой платформы введите код")
     );
 
     /**
@@ -101,19 +119,36 @@ class MoodsyBotTest {
     }
 
     /**
-     * Проверяет, что все команды подключены.
+     * Проверяет, что все команды подключены и возвращают ожидаемый ответ.
      *
-     * @param key команда
+     * @param key           команда
+     * @param expectedReply ожидаемый точный ответ бота
      */
     @ParameterizedTest
-    @FieldSource("COMMANDS")
-    void commandIsConnected(String key) {
+    @FieldSource("COMMAND_RESPONSES")
+    void commandIsConnected(String key, String expectedReply) {
         String reply = bot.handle(newIdentity(PlatformType.TELEGRAM), key).text();
 
-        Assertions.assertFalse(
-                reply.contains(UNKNOWN),
-                "Команда не подключена: " + key
+        Assertions.assertEquals(
+                expectedReply,
+                reply,
+                "Команда не подключена или вернула неожиданный ответ: " + key
         );
+    }
+
+    /**
+     * Проверяет, что команда /link подключена и возвращает одноразовый UUID-код.
+     */
+    @Test
+    void linkCommandReturnsValidUuidCode() {
+        String reply = bot.handle(newIdentity(PlatformType.TELEGRAM), "/link").text();
+
+        Assertions.assertTrue(
+                reply.startsWith(CODE_PREFIX),
+                "Команда /link вернула неожиданный ответ: " + reply
+        );
+        UUID code = UUID.fromString(reply.substring(CODE_PREFIX.length()));
+        Assertions.assertNotNull(code);
     }
 
     /**
@@ -138,7 +173,14 @@ class MoodsyBotTest {
 
         String reply = bot.handle(user, "7").text();
 
-        Assertions.assertFalse(reply.contains(UNKNOWN), "Диспетчер не видит сессию чекина");
+        Assertions.assertEquals(
+                """
+                        Выберете сферу из предложенных:
+                        Дела, Общение, Здоровье, Отдых
+                        """,
+                reply,
+                "Диспетчер не видит сессию чекина"
+        );
     }
 
     /**
@@ -148,10 +190,9 @@ class MoodsyBotTest {
     void checkinShowsUpInHistory() {
         PlatformIdentity user = newIdentity(PlatformType.TELEGRAM);
 
-        Assertions.assertTrue(bot
-                .handle(user, "/history")
-                .text()
-                .contains("История пуста")
+        Assertions.assertEquals(
+                "История пуста. Попробуйте использовать команду /checkin",
+                bot.handle(user, "/history").text()
         );
 
         bot.handle(user, "/checkin");
@@ -161,7 +202,11 @@ class MoodsyBotTest {
         bot.handle(user, "/approve");
 
         String history = bot.handle(user, "/history").text();
-        Assertions.assertTrue(history.contains("7/10"));
+        String expectedHistory = " \uD83D\uDCC5 Ваша история записей:\n"
+                + "01.01.2026\n"
+                + "15:00 - 7/10 - Дела\n"
+                + "Заметка: много тикетов";
+        Assertions.assertEquals(expectedHistory, history);
     }
 
     /**
@@ -193,8 +238,11 @@ class MoodsyBotTest {
         Assertions.assertEquals("Платформа успешно привязана", reply);
 
         String discordHistory = bot.handle(discordUser, "/history").text();
-        Assertions.assertTrue(discordHistory.contains("7/10"));
-        Assertions.assertTrue(discordHistory.contains("много тикетов"));
+        String expectedHistory = " \uD83D\uDCC5 Ваша история записей:\n"
+                + "01.01.2026\n"
+                + "15:00 - 7/10 - Дела\n"
+                + "Заметка: много тикетов";
+        Assertions.assertEquals(expectedHistory, discordHistory);
     }
 
     /**

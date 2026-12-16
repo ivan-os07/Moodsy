@@ -18,14 +18,32 @@ import java.util.UUID;
  */
 class SqliteUserRepositoryTest {
 
+    /**
+     * Тестовый идентификатор пользователя в Telegram.
+     */
     private final PlatformIdentity telegram =
             new PlatformIdentity(PlatformType.TELEGRAM, "telegram-123");
+
+    /**
+     * Тестовый идентификатор пользователя в Discord.
+     */
     private final PlatformIdentity discord =
             new PlatformIdentity(PlatformType.DISCORD, "discord-456");
+
+    /**
+     * Идентификатор второго тестового пользователя в Telegram.
+     */
     private final PlatformIdentity otherTelegram =
             new PlatformIdentity(PlatformType.TELEGRAM, "telegram-456");
 
+    /**
+     * Тестовая база данных SQLite в памяти.
+     */
     private Database database;
+
+    /**
+     * Тестируемый SQLite-репозиторий пользователей.
+     */
     private SqliteUserRepository repository;
 
     /**
