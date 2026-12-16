@@ -1,4 +1,4 @@
-package ru.urfu.service.fsm;
+package ru.urfu.service.fsm.checkin;
 
 /**
  * Шаги диалога чекина, которые проходит пользователь по порядку.
@@ -8,6 +8,10 @@ public enum CheckinStep {
      * Ожидание оценки настроения от 1 до 10.
      */
     SCORE,
+    /**
+     * Ожидание выбора сферы.
+     */
+    SPHERE,
     /**
      * Ожидание заметки или команды /skip.
      */

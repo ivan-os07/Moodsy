@@ -1,8 +1,10 @@
 package ru.urfu.commands;
 
+import ru.urfu.application.BotResponse;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.model.MoodEntry;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -15,11 +17,16 @@ public class HistoryCommand implements BotCommand {
      * Репозиторий для получения записей настроения
      */
     private final MoodRepository moodRepository;
+
     /**
-     * Формат даты, времени в истории записей
+     * Формат даты для группировки по дням
      */
-    private final DateTimeFormatter formatter =
-            DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+    /**
+     * Формат времени для конкретной записи
+     */
+    private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
 
     /**
      * Инициализация команды просмотра истории
@@ -28,7 +35,6 @@ public class HistoryCommand implements BotCommand {
      */
     public HistoryCommand(MoodRepository moodRepository) {
         this.moodRepository = moodRepository;
-
     }
 
     /**
@@ -39,9 +45,10 @@ public class HistoryCommand implements BotCommand {
      */
     private String formatEntry(MoodEntry entry) {
         String note = entry.note().isEmpty() ? "" : "\nЗаметка: " + entry.note();
-        return entry.createdAt().format(formatter)
-                + " - " + entry.score() + "/10"
-                + note;
+        return entry.createdAt().format(timeFormatter)
+                + " - " + entry.score()
+                + "/10" + " - "
+                + entry.sphere().getDisplayName() + note;
     }
 
     @Override
@@ -51,39 +58,45 @@ public class HistoryCommand implements BotCommand {
 
     @Override
     public String getDescription() {
-        return ("Показать историю отметок");
+        return "Показать историю отметок";
     }
 
     @Override
-    public String execute(UUID userId, String[] args) {
+    public BotResponse execute(UUID userId, String[] args) {
         int limit = 10;
         if (args != null && args.length > 0) {
             if (args.length != 1) {
-                return """
+                return new BotResponse("""
                         Использование команды /history:
                         /history <n> - показать последние n записей
-                        /history - последние 10 записей
-                        """;
+                        /history - последние 10 записей""");
             }
             try {
                 limit = Integer.parseInt(args[0]);
             } catch (NumberFormatException exception) {
-                return ("❌ Ошибка: переданный формат числа не соответствует ожидаемому");
+                return new BotResponse("❌ Ошибка: переданный формат числа не соответствует ожидаемому");
             }
             if (limit <= 0) {
-                return ("❌ Ошибка: переданный формат числа не соответствует ожидаемому");
+                return new BotResponse("❌ Ошибка: переданный формат числа не соответствует ожидаемому");
             }
         }
+
         List<MoodEntry> entries = moodRepository.findLast(userId, limit);
         if (entries.isEmpty()) {
-            return ("История пуста. Попробуйте использовать команду /checkin");
+            return new BotResponse("История пуста. Попробуйте использовать команду /checkin");
         }
         StringBuilder result = new StringBuilder(" \uD83D\uDCC5 Ваша история записей:");
+        LocalDate lastDate = null;
+
         for (MoodEntry entry : entries) {
-            result.append("\n");
-            result.append(formatEntry(entry));
+            LocalDate currentDate = entry.createdAt().toLocalDate();
+            if (!currentDate.equals(lastDate)) {
+                result.append("\n").append(currentDate.format(dateFormatter));
+                lastDate = currentDate;
+            }
+            result.append("\n").append(formatEntry(entry));
         }
 
-        return result.toString();
+        return new BotResponse(result.toString());
     }
 }
