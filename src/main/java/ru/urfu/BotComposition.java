@@ -7,17 +7,14 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.repository.UserRepository;
 import ru.urfu.service.UserService;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.FsmHandler;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionCoordinator;
 import ru.urfu.service.fsm.SessionStore;
 import ru.urfu.service.fsm.checkin.CheckinHandler;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.checkin.CheckinSession;
 import ru.urfu.service.fsm.stats.StatsFormatter;
 import ru.urfu.service.fsm.stats.StatsHandler;
 import ru.urfu.service.fsm.stats.StatsKeyboard;
-import ru.urfu.service.fsm.stats.StatsSession;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -83,22 +80,24 @@ public class BotComposition {
         SessionStore sessionStore = new InMemorySessionStore();
         CheckinKeyboardFactory checkinKeyboardFactory = new CheckinKeyboardFactory();
 
-        FsmHandler<CheckinSession> checkinFsm = new CheckinHandler(
+        CheckinHandler checkinHandler = new CheckinHandler(
                 moodRepository,
                 moscowClock,
-                checkinKeyboardFactory
+                checkinKeyboardFactory,
+                sessionStore
         );
-        FsmHandler<StatsSession> statsFsm = new StatsHandler(
+        StatsHandler statsHandler = new StatsHandler(
                 moodRepository,
                 analyticsService,
                 moscowClock,
                 new StatsFormatter(),
-                new StatsKeyboard()
+                new StatsKeyboard(),
+                sessionStore
         );
         return new SessionCoordinator(
                 sessionStore,
-                checkinFsm,
-                statsFsm
+                checkinHandler,
+                statsHandler
         );
     }
 

@@ -6,10 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import ru.urfu.application.BotResponse;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.service.fsm.StepTransition;
+import ru.urfu.service.fsm.InMemorySessionStore;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -44,9 +45,9 @@ class CheckinHandlerTest {
     private UUID userId;
 
     /**
-     * Последний переход, полученный от FSM-сервиса.
+     * Хранилище открытых сессий диалогов.
      */
-    private StepTransition lastTransition;
+    private InMemorySessionStore sessionStore;
 
     /**
      * Создаёт сервис на in-memory зависимостях и фиксированном времени.
@@ -54,8 +55,9 @@ class CheckinHandlerTest {
     @BeforeEach
     void setUp() {
         moodRepository = new InMemoryMoodRepository();
+        sessionStore = new InMemorySessionStore();
         clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneOffset.UTC);
-        service = new CheckinHandler(moodRepository, clock, new CheckinKeyboardFactory());
+        service = new CheckinHandler(moodRepository, clock, new CheckinKeyboardFactory(), sessionStore);
         userId = UUID.randomUUID();
     }
 
@@ -64,15 +66,15 @@ class CheckinHandlerTest {
      */
     @Test
     void testStartCreatesSessionAndAsksForScore() {
-        StepTransition result = service.start(userId);
+        BotResponse result = service.start(userId);
 
         Assertions.assertEquals(
                 "Введите оценку от 1 до 10",
-                result.response().text()
+                result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
+        Assertions.assertTrue(result.keyboard().isPresent());
 
-        CheckinSession session = (CheckinSession) result.nextSession().orElseThrow();
+        CheckinSession session = currentSession();
 
         Assertions.assertEquals(userId, session.userId());
         Assertions.assertEquals(CheckinStep.SCORE, session.step());
@@ -89,12 +91,12 @@ class CheckinHandlerTest {
     void testHandleValidScoreSavesScoreAndAsksForSphere() {
         startDialog();
 
-        StepTransition result = send("7");
+        BotResponse result = send("7");
 
         Assertions.assertEquals("""
                 Выберите сферу из предложенных:
                 Дела, Общение, Здоровье, Отдых
-                """, result.response().text()
+                """, result.text()
         );
 
         CheckinSession session = currentSession();
@@ -112,10 +114,10 @@ class CheckinHandlerTest {
         startDialog();
 
         Assertions.assertEquals("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                send("abc").response().text()
+                send("abc").text()
         );
         Assertions.assertEquals("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                send("").response().text()
+                send("").text()
         );
 
         // Остаемся на SCORE
@@ -131,13 +133,13 @@ class CheckinHandlerTest {
         startDialog();
 
         Assertions.assertEquals("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                send("0").response().text()
+                send("0").text()
         );
         Assertions.assertEquals("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                send("11").response().text()
+                send("11").text()
         );
         Assertions.assertEquals("❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                send("100").response().text()
+                send("100").text()
         );
 
         // Остаемся на SCORE
@@ -153,10 +155,10 @@ class CheckinHandlerTest {
         send("7");
         send("Дела");
 
-        StepTransition result = send("очень много тикетов");
+        BotResponse result = send("очень много тикетов");
 
         Assertions.assertEquals(preview(7, "Дела", "очень много тикетов"),
-                result.response().text()
+                result.text()
         );
 
         CheckinSession session = currentSession();
@@ -173,9 +175,9 @@ class CheckinHandlerTest {
         send("7");
         send("Дела");
 
-        StepTransition result = send("");
+        BotResponse result = send("");
 
-        Assertions.assertEquals(preview(7, "Дела", ""), result.response().text());
+        Assertions.assertEquals(preview(7, "Дела", ""), result.text());
 
         CheckinSession session = currentSession();
         Assertions.assertEquals(CheckinStep.PREVIEW, session.step());
@@ -191,9 +193,9 @@ class CheckinHandlerTest {
         send("7");
         send("Дела");
 
-        StepTransition result = send("/skip");
+        BotResponse result = send("/skip");
 
-        Assertions.assertEquals(preview(7, "Дела", ""), result.response().text());
+        Assertions.assertEquals(preview(7, "Дела", ""), result.text());
 
         CheckinSession session = currentSession();
         Assertions.assertEquals(CheckinStep.PREVIEW, session.step());
@@ -209,9 +211,9 @@ class CheckinHandlerTest {
 
         // Например, на шаге SCORE
         startDialog();
-        StepTransition result = send("/skip");
+        BotResponse result = send("/skip");
 
-        Assertions.assertEquals(expected, result.response().text());
+        Assertions.assertEquals(expected, result.text());
         Assertions.assertEquals(CheckinStep.SCORE, currentSession().step());
     }
 
@@ -230,9 +232,9 @@ class CheckinHandlerTest {
         send("Дела");
         send("ZAMETKA");
 
-        StepTransition result = send("/skip");
+        BotResponse result = send("/skip");
 
-        Assertions.assertEquals(expected, result.response().text());
+        Assertions.assertEquals(expected, result.text());
         Assertions.assertEquals(CheckinStep.PREVIEW, currentSession().step());
     }
 
@@ -246,11 +248,11 @@ class CheckinHandlerTest {
         send("Дела");
         send("заметка");
 
-        StepTransition result = send("/approve");
+        BotResponse result = send("/approve");
 
-        Assertions.assertEquals("✅ Запись сохранена.", result.response().text());
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertEquals("✅ Запись сохранена.", result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
 
         // Проверяем, что запись появилась в репозитории
         MoodEntry savedEntry = moodRepository.findLast(userId, 1).getFirst();
@@ -273,12 +275,12 @@ class CheckinHandlerTest {
         send("Дела");
         send("заметка");
 
-        StepTransition result = send("/reject");
+        BotResponse result = send("/reject");
 
         Assertions.assertEquals("Сессия завершена без сохранения отметки",
-                result.response().text()
+                result.text()
         );
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 1).isEmpty());
     }
 
@@ -291,15 +293,15 @@ class CheckinHandlerTest {
         send("7");
         send("Дела");
 
-        StepTransition toSphere = send("/back");
-        StepTransition toScore = send("/back");
+        BotResponse toSphere = send("/back");
+        BotResponse toScore = send("/back");
 
         Assertions.assertEquals("""
                 Выберите сферу из предложенных:
                 Дела, Общение, Здоровье, Отдых
-                """, toSphere.response().text()
+                """, toSphere.text()
         );
-        Assertions.assertEquals("Введите оценку от 1 до 10", toScore.response().text());
+        Assertions.assertEquals("Введите оценку от 1 до 10", toScore.text());
         Assertions.assertEquals(CheckinStep.SCORE, currentSession().step());
     }
 
@@ -313,9 +315,9 @@ class CheckinHandlerTest {
         send("Дела");
         send("заметка");
 
-        StepTransition result = send("/back");
+        BotResponse result = send("/back");
 
-        Assertions.assertEquals("Добавьте заметку или отправьте /skip", result.response().text());
+        Assertions.assertEquals("Добавьте заметку или отправьте /skip", result.text());
         Assertions.assertEquals(CheckinStep.NOTE, currentSession().step());
     }
 
@@ -326,10 +328,10 @@ class CheckinHandlerTest {
     void testHandleBackFromScoreReturnsError() {
         startDialog();
 
-        StepTransition result = send("/back");
+        BotResponse result = send("/back");
 
         Assertions.assertEquals("❌ Вы на первом шаге, вернуться назад нельзя.",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.SCORE, currentSession().step());
     }
@@ -344,11 +346,11 @@ class CheckinHandlerTest {
         send("Дела");
         send("заметка");
 
-        StepTransition result = send("что-то другое");
+        BotResponse result = send("что-то другое");
 
         Assertions.assertEquals(
                 "Пожалуйста, подтвердите запись с помощью /approve или отмените через /reject.",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.PREVIEW, currentSession().step());
     }
@@ -365,10 +367,10 @@ class CheckinHandlerTest {
             startDialog();
             send("7");
 
-            StepTransition result = send(sphere);
+            BotResponse result = send(sphere);
 
             Assertions.assertEquals("Добавьте заметку или отправьте /skip",
-                    result.response().text()
+                    result.text()
             );
 
             CheckinSession session = currentSession();
@@ -386,11 +388,11 @@ class CheckinHandlerTest {
         startDialog();
         send("5");
 
-        StepTransition result = send("Спорт");
+        BotResponse result = send("Спорт");
 
         Assertions.assertEquals(
                 "❌Ошибка: НЕОБХОДИМО выбрать только из предложенных сфер.",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.SPHERE, currentSession().step());
     }
@@ -403,9 +405,9 @@ class CheckinHandlerTest {
         startDialog();
         send("5");
 
-        StepTransition result = send("/back");
+        BotResponse result = send("/back");
 
-        Assertions.assertEquals("Введите оценку от 1 до 10", result.response().text());
+        Assertions.assertEquals("Введите оценку от 1 до 10", result.text());
 
         CheckinSession session = currentSession();
         Assertions.assertEquals(CheckinStep.SCORE, session.step());
@@ -421,11 +423,11 @@ class CheckinHandlerTest {
         startDialog();
         send("5");
 
-        StepTransition result = send("/skip");
+        BotResponse result = send("/skip");
 
         Assertions.assertEquals(
                 "❌ Ошибка: команда /skip доступна только при вводе заметки.",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.SPHERE, currentSession().step());
     }
@@ -439,10 +441,10 @@ class CheckinHandlerTest {
         send("5");
 
         Assertions.assertEquals("❌ Неизвестная команда. Доступны: /skip, /back, /exit",
-                send("/approve").response().text()
+                send("/approve").text()
         );
         Assertions.assertEquals("❌ Неизвестная команда. Доступны: /skip, /back, /exit",
-                send("/reject").response().text()
+                send("/reject").text()
         );
 
         Assertions.assertEquals(CheckinStep.SPHERE, currentSession().step());
@@ -466,10 +468,10 @@ class CheckinHandlerTest {
         startDialog();
         send("5");
 
-        StepTransition result = send(sphereInput);
+        BotResponse result = send(sphereInput);
 
         Assertions.assertEquals("Добавьте заметку или отправьте /skip",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.NOTE, currentSession().step());
     }
@@ -483,11 +485,11 @@ class CheckinHandlerTest {
         send("7");
         send("дела");
 
-        StepTransition result = send("/unknown");
+        BotResponse result = send("/unknown");
 
         Assertions.assertEquals(
                 "❌ Неизвестная команда. Доступны: /skip, /back, /exit",
-                result.response().text()
+                result.text()
         );
 
         Assertions.assertEquals(CheckinStep.NOTE, currentSession().step());
@@ -508,12 +510,12 @@ class CheckinHandlerTest {
     void testHandleValidBoundaryAndTrimmedScore(String input, int expectedScore) {
         startDialog();
 
-        StepTransition result = send(input);
+        BotResponse result = send(input);
 
         Assertions.assertEquals("""
                 Выберите сферу из предложенных:
                 Дела, Общение, Здоровье, Отдых
-                """, result.response().text()
+                """, result.text()
         );
 
         CheckinSession session = currentSession();
@@ -532,11 +534,11 @@ class CheckinHandlerTest {
         send("дела");
         send("заметка");
 
-        StepTransition result = send("  /APPROVE  ");
+        BotResponse result = send("  /APPROVE  ");
 
-        Assertions.assertEquals("✅ Запись сохранена.", result.response().text());
+        Assertions.assertEquals("✅ Запись сохранена.", result.text());
         Assertions.assertEquals(1, moodRepository.findLast(userId, 10).size());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -549,13 +551,13 @@ class CheckinHandlerTest {
         send("дела");
         send("заметка");
 
-        StepTransition result = send("/ReJeCt");
+        BotResponse result = send("/ReJeCt");
 
         Assertions.assertEquals("Сессия завершена без сохранения отметки",
-                result.response().text()
+                result.text()
         );
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -566,9 +568,9 @@ class CheckinHandlerTest {
         startDialog();
         send("8");
 
-        StepTransition result = send("/Back");
+        BotResponse result = send("/Back");
 
-        Assertions.assertEquals("Введите оценку от 1 до 10", result.response().text());
+        Assertions.assertEquals("Введите оценку от 1 до 10", result.text());
 
         CheckinSession session = currentSession();
         Assertions.assertEquals(CheckinStep.SCORE, session.step());
@@ -595,10 +597,10 @@ class CheckinHandlerTest {
         send("отдых");
         send("новая заметка");
 
-        StepTransition result = send("/approve");
+        BotResponse result = send("/approve");
 
-        Assertions.assertEquals("✅ Запись сохранена.", result.response().text());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertEquals("✅ Запись сохранена.", result.text());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
 
         List<MoodEntry> entries = moodRepository.findLast(userId, 10);
 
@@ -618,7 +620,7 @@ class CheckinHandlerTest {
     void testConstructorRejectsNullMoodRepository() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinHandler(null, clock, new CheckinKeyboardFactory())
+                () -> new CheckinHandler(null, clock, new CheckinKeyboardFactory(), sessionStore)
         );
 
         Assertions.assertEquals("moodRepository не может быть null", exception.getMessage());
@@ -631,7 +633,7 @@ class CheckinHandlerTest {
     void testConstructorRejectsNullClock() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinHandler(moodRepository, null, new CheckinKeyboardFactory())
+                () -> new CheckinHandler(moodRepository, null, new CheckinKeyboardFactory(), sessionStore)
         );
 
         Assertions.assertEquals("clock не может быть null", exception.getMessage());
@@ -644,10 +646,23 @@ class CheckinHandlerTest {
     void testConstructorRejectsNullKeyboardFactory() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new CheckinHandler(moodRepository, clock, null)
+                () -> new CheckinHandler(moodRepository, clock, null, sessionStore)
         );
 
         Assertions.assertEquals("keyboardFactory не может быть null", exception.getMessage());
+    }
+
+    /**
+     * Передача {@code null} вместо хранилища сессий вызывает {@link NullPointerException}.
+     */
+    @Test
+    void testConstructorRejectsNullSessionStore() {
+        NullPointerException exception = Assertions.assertThrows(
+                NullPointerException.class,
+                () -> new CheckinHandler(moodRepository, clock, new CheckinKeyboardFactory(), null)
+        );
+
+        Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
     }
 
     /**
@@ -683,42 +698,41 @@ class CheckinHandlerTest {
     void testHandleNullTextStaysOnScore() {
         startDialog();
 
-        StepTransition result = send(null);
+        BotResponse result = send(null);
 
         Assertions.assertEquals(
                 "❌ Ошибка: оценка настроения должна быть числом от 1 до 10.",
-                result.response().text()
+                result.text()
         );
         Assertions.assertEquals(CheckinStep.SCORE, currentSession().step());
     }
 
     /**
-     * Запускает новый диалог чекина и сохраняет его первый переход.
+     * Запускает новый диалог чекина, сохраняя начальную сессию в хранилище.
      */
     private void startDialog() {
-        lastTransition = service.start(userId);
+        service.start(userId);
     }
 
     /**
-     * Передаёт ввод в текущую сессию и сохраняет полученный переход.
+     * Передаёт ввод в текущую сессию из хранилища.
      *
      * @param input текст сообщения или значение нажатой кнопки
-     * @return результат обработки ввода
+     * @return ответ бота на текущий шаг
      */
-    private StepTransition send(String input) {
+    private BotResponse send(String input) {
         CheckinSession session = currentSession();
-        lastTransition = service.handle(session, input);
-        return lastTransition;
+        return service.handle(session, input);
     }
 
     /**
-     * Возвращает сессию из последнего перехода.
+     * Возвращает текущую сессию чекина из хранилища.
      *
      * @return текущая сессия чекина
-     * @throws AssertionError если последний переход завершил диалог
+     * @throws AssertionError если активная сессия не найдена
      */
     private CheckinSession currentSession() {
-        return (CheckinSession) lastTransition.nextSession()
+        return (CheckinSession) sessionStore.findById(userId)
                 .orElseThrow(() -> new AssertionError("Ожидалась активная сессия чекина"));
     }
 

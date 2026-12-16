@@ -7,8 +7,7 @@ import ru.urfu.repository.MoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
 import ru.urfu.service.analytics.MoodStatistics;
 import ru.urfu.service.analytics.StatisticsPeriod;
-import ru.urfu.service.fsm.FsmHandler;
-import ru.urfu.service.fsm.StepTransition;
+import ru.urfu.service.fsm.SessionStore;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -20,7 +19,7 @@ import java.util.*;
  * предлагает выбрать период, обрабатывает выбор
  * и формирует статистику за указанный период
  */
-public class StatsHandler implements FsmHandler<StatsSession> {
+public class StatsHandler {
 
     /**
      * Сообщение с предложением выбора статистики
@@ -58,17 +57,27 @@ public class StatsHandler implements FsmHandler<StatsSession> {
     private final StatsKeyboard statsKeyboard;
 
     /**
-     * Создает сервис команды статистики
-     * @param moodRepository репозиторий для отметок
-     * @param analyticsService сервис для расчета статистики
-     * @param clock источник времени
+     * Хранилище открытых диалоговых сессий.
+     */
+    private final SessionStore sessionStore;
+
+    /**
+     * Создаёт обработчик диалога статистики.
+     *
+     * @param moodRepository   репозиторий для отметок
+     * @param analyticsService сервис для расчёта статистики
+     * @param clock            источник времени
+     * @param statsFormatter   форматтер статистики
+     * @param statsKeyboard    фабрика клавиатуры статистики
+     * @param sessionStore     хранилище открытых диалоговых сессий
      */
     public StatsHandler(
             MoodRepository moodRepository,
             MoodAnalyticsService analyticsService,
             Clock clock,
             StatsFormatter statsFormatter,
-            StatsKeyboard statsKeyboard
+            StatsKeyboard statsKeyboard,
+            SessionStore sessionStore
     ) {
         this.moodRepository = Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
         this.moodAnalyticsService = Objects.requireNonNull(analyticsService, "analyticsService не может быть null");
@@ -76,30 +85,42 @@ public class StatsHandler implements FsmHandler<StatsSession> {
                 .withZone(ZoneOffset.ofHours(3));
         this.statsFormatter = Objects.requireNonNull(statsFormatter, "statsFormatter не может быть null");
         this.statsKeyboard = Objects.requireNonNull(statsKeyboard, "statsKeyboard не может быть null");
+        this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
     }
 
-    @Override
-    public StepTransition start(UUID userId) {
+    /**
+     * Запускает новый диалог статистики, сохраняет сессию и предлагает выбрать период.
+     *
+     * @param userId идентификатор пользователя
+     * @return ответ с предложением выбрать период и клавиатурой
+     * @throws NullPointerException если {@code userId} равен {@code null}
+     */
+    public BotResponse start(UUID userId) {
         StatsSession statsSession = new StatsSession(userId);
-        BotResponse response = new BotResponse(PERIOD_MESSAGE, statsKeyboard.create());
-        return new StepTransition(response, statsSession);
+        sessionStore.save(statsSession);
+        return new BotResponse(PERIOD_MESSAGE, statsKeyboard.create());
     }
 
-    @Override
-    public StepTransition handle(StatsSession session, String text){
+    /**
+     * Обрабатывает ввод периода статистики в рамках текущей сессии пользователя.
+     *
+     * @param session текущая сессия статистики
+     * @param text    выбранный период
+     * @return ответ с рассчитанной статистикой либо сообщением об ошибке
+     * @throws NullPointerException если {@code session} равна {@code null}
+     */
+    public BotResponse handle(StatsSession session, String text) {
         Objects.requireNonNull(session, "session не может быть null");
         String input = text == null ? "" : text.trim();
         StatisticsPeriod period = findPeriod(input);
 
         if (period == null) {
-            return new StepTransition(new BotResponse(
-                    PERIOD_ERROR, statsKeyboard.create()),
-                    session
-            );
+            sessionStore.save(session);
+            return new BotResponse(PERIOD_ERROR, statsKeyboard.create());
         }
         String response = calculateStatistics(session.userId(), period);
-        return new StepTransition(new BotResponse(response));
-
+        sessionStore.remove(session.userId());
+        return new BotResponse(response);
     }
 
     /**

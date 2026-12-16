@@ -5,12 +5,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import ru.urfu.application.BotResponse;
 import ru.urfu.application.Keyboard;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.model.Sphere;
 import ru.urfu.repository.InMemoryMoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.StepTransition;
+import ru.urfu.service.fsm.InMemorySessionStore;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -39,9 +40,9 @@ class StatsHandlerTest {
     private UUID userId;
 
     /**
-     * Последний переход, полученный от FSM-сервиса
+     * Хранилище открытых сессий
      */
-    private StepTransition lastTransition;
+    private InMemorySessionStore sessionStore;
 
     /**
      * Создаёт сервис статистики на in-memory репозитории и фиксированном времени
@@ -49,6 +50,7 @@ class StatsHandlerTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryMoodRepository();
+        sessionStore = new InMemorySessionStore();
         userId = UUID.randomUUID();
 
         Clock clock = Clock.fixed(
@@ -61,7 +63,8 @@ class StatsHandlerTest {
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
-                new StatsKeyboard()
+                new StatsKeyboard(),
+                sessionStore
         );
     }
 
@@ -70,14 +73,14 @@ class StatsHandlerTest {
      */
     @Test
     void testStartCreatesSessionAndShowsPeriods() {
-        StepTransition result = service.start(userId);
+        BotResponse result = service.start(userId);
 
-        Assertions.assertEquals("Выберите период статистики:", result.response().text());
+        Assertions.assertEquals("Выберите период статистики:", result.text());
 
-        StatsSession session = (StatsSession) result.nextSession().orElseThrow();
+        StatsSession session = currentSession();
         Assertions.assertEquals(userId, session.userId());
 
-        Keyboard keyboard = result.response().keyboard().orElseThrow();
+        Keyboard keyboard = result.keyboard().orElseThrow();
 
         Assertions.assertEquals(2, keyboard.rows().size());
 
@@ -98,14 +101,14 @@ class StatsHandlerTest {
     @Test
     void testInvalidPeriodDoesNotFinishSession() {
         startDialog();
-        StepTransition result = send("year");
+        BotResponse result = send("year");
 
         Assertions.assertEquals(
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
-                result.response().text()
+                result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
-        Assertions.assertTrue(result.nextSession().isPresent());
+        Assertions.assertTrue(result.keyboard().isPresent());
+        Assertions.assertTrue(sessionStore.hasSession(userId));
     }
 
     /**
@@ -119,17 +122,17 @@ class StatsHandlerTest {
         repository.save(userId, entry("2026-11-09T00:00", 1, Sphere.REST));
 
         startDialog();
-        StepTransition result = send("week");
+        BotResponse result = send("week");
 
         Assertions.assertEquals("""
                 📊 Статистика за неделю (02.11.2026 - 08.11.2026)
                 Средняя оценка: 7,00/10
                 Лучший день: 03.11.2026 10:00 - 9/10
                 Худший день: 02.11.2026 10:00 - 5/10
-                Самая частая сфера: Дела (2 отметки)""", result.response().text()
+                Самая частая сфера: Дела (2 отметки)""", result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -143,17 +146,17 @@ class StatsHandlerTest {
         repository.save(userId, entry("2026-12-01T00:00", 1, Sphere.SOCIAL));
 
         startDialog();
-        StepTransition result = send("month");
+        BotResponse result = send("month");
 
         Assertions.assertEquals("""
                 📊 Статистика за месяц (01.11.2026 - 30.11.2026)
                 Средняя оценка: 7,00/10
                 Лучший день: 30.11.2026 10:00 - 10/10
                 Худший день: 01.11.2026 10:00 - 4/10
-                Самая частая сфера: Дела (2 отметки)""", result.response().text()
+                Самая частая сфера: Дела (2 отметки)""", result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -186,7 +189,7 @@ class StatsHandlerTest {
         }
 
         startDialog();
-        StepTransition result = send("week");
+        BotResponse result = send("week");
 
         Assertions.assertEquals(
                 """
@@ -194,7 +197,7 @@ class StatsHandlerTest {
                         Средняя оценка: 5,00/10
                         Лучший день: 02.11.2026 10:00 - 5/10
                         Худший день: 02.11.2026 10:00 - 5/10
-                        Самая частая сфера: Дела (%d %s)""".formatted(count, expectedWord), result.response().text()
+                        Самая частая сфера: Дела (%d %s)""".formatted(count, expectedWord), result.text()
 
         );
     }
@@ -205,12 +208,12 @@ class StatsHandlerTest {
     @Test
     void testSelectPeriodWithoutEntriesReturnsEmptyMessage() {
         startDialog();
-        StepTransition result = send("week");
+        BotResponse result = send("week");
 
         Assertions.assertEquals("Записей нет, используйте /checkin",
-                result.response().text());
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+                result.text());
+        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -221,17 +224,17 @@ class StatsHandlerTest {
         repository.save(userId, entry("2026-11-02T10:00", 6, Sphere.HEALTH));
 
         startDialog();
-        StepTransition result = send("  WEEK  ");
+        BotResponse result = send("  WEEK  ");
 
         Assertions.assertEquals("""
                 📊 Статистика за неделю (02.11.2026 - 08.11.2026)
                 Средняя оценка: 6,00/10
                 Лучший день: 02.11.2026 10:00 - 6/10
                 Худший день: 02.11.2026 10:00 - 6/10
-                Самая частая сфера: Здоровье (1 отметка)""", result.response().text()
+                Самая частая сфера: Здоровье (1 отметка)""", result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isEmpty());
-        Assertions.assertTrue(result.nextSession().isEmpty());
+        Assertions.assertTrue(result.keyboard().isEmpty());
+        Assertions.assertFalse(sessionStore.hasSession(userId));
     }
 
     /**
@@ -241,14 +244,14 @@ class StatsHandlerTest {
     @Test
     void testNullInputDoesNotFinishSession() {
         startDialog();
-        StepTransition result = send(null);
+        BotResponse result = send(null);
 
         Assertions.assertEquals(
                 "❌ Ошибка: необходимо выбрать один из предложенных периодов",
-                result.response().text()
+                result.text()
         );
-        Assertions.assertTrue(result.response().keyboard().isPresent());
-        Assertions.assertTrue(result.nextSession().isPresent());
+        Assertions.assertTrue(result.keyboard().isPresent());
+        Assertions.assertTrue(sessionStore.hasSession(userId));
     }
 
     /**
@@ -259,19 +262,19 @@ class StatsHandlerTest {
         UUID anotherUserId = UUID.randomUUID();
         repository.save(userId, entry("2026-11-02T10:00", 6, Sphere.HEALTH));
 
-        StepTransition anotherUserResult = service.handle(new StatsSession(anotherUserId), "week");
-        StepTransition firstUserResult = service.handle(new StatsSession(userId), "week");
+        BotResponse anotherUserResult = service.handle(new StatsSession(anotherUserId), "week");
+        BotResponse firstUserResult = service.handle(new StatsSession(userId), "week");
 
         Assertions.assertEquals(
                 "Записей нет, используйте /checkin",
-                anotherUserResult.response().text()
+                anotherUserResult.text()
         );
         Assertions.assertEquals("""
                 📊 Статистика за неделю (02.11.2026 - 08.11.2026)
                 Средняя оценка: 6,00/10
                 Лучший день: 02.11.2026 10:00 - 6/10
                 Худший день: 02.11.2026 10:00 - 6/10
-                Самая частая сфера: Здоровье (1 отметка)""", firstUserResult.response().text()
+                Самая частая сфера: Здоровье (1 отметка)""", firstUserResult.text()
         );
     }
 
@@ -289,32 +292,31 @@ class StatsHandlerTest {
     }
 
     /**
-     * Запускает новый диалог статистики и сохраняет его первый переход
+     * Запускает новый диалог статистики, сохраняя начальную сессию в хранилище
      */
     private void startDialog() {
-        lastTransition = service.start(userId);
+        service.start(userId);
     }
 
     /**
-     * Передаёт ввод в текущую сессию и сохраняет полученный переход
+     * Передаёт ввод в текущую сессию из хранилища
      *
      * @param input текст сообщения или значение нажатой кнопки
-     * @return результат обработки ввода
+     * @return ответ бота на текущий шаг
      */
-    private StepTransition send(String input) {
+    private BotResponse send(String input) {
         StatsSession session = currentSession();
-        lastTransition = service.handle(session, input);
-        return lastTransition;
+        return service.handle(session, input);
     }
 
     /**
-     * Возвращает сессию из последнего перехода
+     * Возвращает текущую сессию статистики из хранилища
      *
      * @return текущая сессия статистики
-     * @throws AssertionError если последний переход завершил диалог
+     * @throws AssertionError если активная сессия не найдена
      */
     private StatsSession currentSession() {
-        return (StatsSession) lastTransition.nextSession()
+        return (StatsSession) sessionStore.findById(userId)
                 .orElseThrow(() -> new AssertionError("Ожидалась активная сессия статистики"));
     }
 

@@ -55,14 +55,16 @@ class CheckinFlowFunctionalTest {
         CheckinHandler checkinHandler = new CheckinHandler(
                 moodRepository,
                 clock,
-                new CheckinKeyboardFactory()
+                new CheckinKeyboardFactory(),
+                sessionStore
         );
         StatsHandler statsHandler = new StatsHandler(
                 moodRepository,
                 new MoodAnalyticsService(),
                 clock,
                 new StatsFormatter(),
-                new StatsKeyboard()
+                new StatsKeyboard(),
+                sessionStore
         );
         SessionCoordinator sessionCoordinator = new SessionCoordinator(
                 sessionStore,
