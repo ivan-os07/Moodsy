@@ -78,7 +78,6 @@ class HistoryCommandTest {
                 11.10.2026
                 13:12 - 1/10 - Дела""";
         Assertions.assertEquals(expected2, response2.text());
-        Assertions.assertFalse(response2.text().contains("10.10.2026 10:10 - 10/10"));
     }
 
     /**

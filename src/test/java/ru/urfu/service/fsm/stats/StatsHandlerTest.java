@@ -266,8 +266,12 @@ class StatsHandlerTest {
                 "Записей нет, используйте /checkin",
                 anotherUserResult.response().text()
         );
-        Assertions.assertTrue(
-                firstUserResult.response().text().contains("Статистика за неделю")
+        Assertions.assertEquals("""
+                📊 Статистика за неделю (02.11.2026 - 08.11.2026)
+                Средняя оценка: 6,00/10
+                Лучший день: 02.11.2026 10:00 - 6/10
+                Худший день: 02.11.2026 10:00 - 6/10
+                Самая частая сфера: Здоровье (1 отметка)""", firstUserResult.response().text()
         );
     }
 
