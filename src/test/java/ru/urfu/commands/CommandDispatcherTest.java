@@ -60,28 +60,8 @@ class CommandDispatcherTest {
         InMemoryMoodRepository repository = new InMemoryMoodRepository();
         InMemorySessionStore sessionStore = new InMemorySessionStore();
         LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
-        Map<DialogType, DialogState> entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        repository,
-                        clock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        repository,
-                        new MoodAnalyticsService(),
-                        clock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
-        );
-        sessionService = new SessionService(sessionStore, entryStates);
+
+        sessionService = new SessionService(sessionStore, repository, clock, linkService);
 
         CommandRegistry registry = new CommandRegistry();
         fakeCommand = new FakeCommand("/test", "test description", "answer test");

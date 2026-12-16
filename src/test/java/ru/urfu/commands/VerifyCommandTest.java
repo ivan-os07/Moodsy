@@ -79,28 +79,8 @@ class VerifyCommandTest {
         );
         AccountMerger accountMerger = (_, _) -> true;
         LinkService linkService = new LinkService(new LinkCodeStore(), accountMerger);
-        Map<DialogType, DialogState> entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        moodRepository,
-                        clock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        moodRepository,
-                        new MoodAnalyticsService(),
-                        clock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
-        );
-        sessionService = new SessionService(sessionStore, entryStates);
+
+        sessionService = new SessionService(sessionStore, moodRepository, clock, linkService);
         command = new VerifyCommand(sessionService);
     }
 

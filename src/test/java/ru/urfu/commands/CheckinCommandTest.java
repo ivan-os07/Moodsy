@@ -66,28 +66,7 @@ class CheckinCommandTest {
         moodRepository = new InMemoryMoodRepository();
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneId.of("Europe/Moscow"));
         LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
-        Map<DialogType, DialogState> entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        moodRepository,
-                        clock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        moodRepository,
-                        new MoodAnalyticsService(),
-                        clock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
-        );
-        sessionService = new SessionService(sessionStore, entryStates);
+        sessionService = new SessionService(sessionStore, moodRepository,  clock, linkService);
         command = new CheckinCommand(sessionService);
     }
 

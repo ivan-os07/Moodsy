@@ -78,7 +78,7 @@ class CheckinFlowFunctionalTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        SessionService sessionService = new SessionService(sessionStore, entryStates);
+        SessionService sessionService = new SessionService(sessionStore, moodRepository, clock, linkService);
         // Регистрируем команды в хранилище, как это делает Main
         CommandRegistry registry = new CommandRegistry();
         registry.register(new CheckinCommand(sessionService));

@@ -128,7 +128,7 @@ class LinkVerifyFlowFunctionalTest {
                         new VerifyKeyboardFactory()
                 )
         );
-        SessionService sessionService = new SessionService(sessionStore, entryStates);
+        SessionService sessionService = new SessionService(sessionStore, moodRepository, clock, linkService);
         CommandRegistry registry = new CommandRegistry();
         registry.register(new LinkCommand(linkService));
         registry.register(new VerifyCommand(sessionService));
