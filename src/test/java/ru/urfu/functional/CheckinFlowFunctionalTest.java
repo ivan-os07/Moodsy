@@ -7,25 +7,14 @@ import ru.urfu.application.BotResponse;
 import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
-import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.DialogState;
-import ru.urfu.service.fsm.DialogType;
 import ru.urfu.service.fsm.InMemorySessionStore;
 import ru.urfu.service.fsm.SessionService;
-import ru.urfu.service.fsm.checkin.CheckinEntryState;
-import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
-import ru.urfu.service.fsm.stats.StatsEntryState;
-import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsKeyboard;
-import ru.urfu.service.fsm.verify.VerifyEntryState;
-import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Map;
 import java.util.UUID;
 
 /**

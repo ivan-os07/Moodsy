@@ -41,10 +41,6 @@ public class StatsEntryState implements DialogState {
      */
     private final Clock clock;
 
-    /**
-     * Форматтер статистики.
-     */
-    private final StatsFormatter statsFormatter;
 
     /**
      * Фабрика клавиатуры выбора периода.
@@ -67,14 +63,12 @@ public class StatsEntryState implements DialogState {
             MoodRepository moodRepository,
             MoodAnalyticsService analyticsService,
             Clock clock,
-            StatsFormatter statsFormatter,
             StatsKeyboard statsKeyboard
     ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
         this.moodRepository = Objects.requireNonNull(moodRepository, "moodRepository не может быть null");
         this.analyticsService = Objects.requireNonNull(analyticsService, "analyticsService не может быть null");
         this.clock = Objects.requireNonNull(clock, "clock не может быть null");
-        this.statsFormatter = Objects.requireNonNull(statsFormatter, "statsFormatter не может быть null");
         this.statsKeyboard = Objects.requireNonNull(statsKeyboard, "statsKeyboard не может быть null");
     }
 
@@ -83,7 +77,7 @@ public class StatsEntryState implements DialogState {
         Objects.requireNonNull(userId, "userId не может быть null");
         Objects.requireNonNull(input, "input не может быть null");
         DialogState nextState = new StatsPeriodState(
-                sessionStore, moodRepository, analyticsService, clock, statsFormatter, statsKeyboard
+                sessionStore, moodRepository, analyticsService, clock, statsKeyboard
         );
         sessionStore.save(userId, nextState);
         return new BotResponse(PERIOD_MESSAGE, statsKeyboard.create());

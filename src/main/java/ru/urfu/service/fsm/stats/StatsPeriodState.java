@@ -9,9 +9,11 @@ import ru.urfu.service.analytics.StatisticsPeriod;
 import ru.urfu.service.fsm.DialogState;
 import ru.urfu.service.fsm.SessionStore;
 
+import java.text.DecimalFormat;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -54,14 +56,17 @@ public class StatsPeriodState implements DialogState {
     private final Clock clock;
 
     /**
-     * Форматтер статистики.
-     */
-    private final StatsFormatter statsFormatter;
-
-    /**
      * Фабрика клавиатуры выбора периода.
      */
     private final StatsKeyboard statsKeyboard;
+    /**
+     * Шаблон для отображения календарных дат
+     */
+    private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    /**
+     * Шаблон для отображения даты и времени
+     */
+    private final DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     /**
      * Создаёт состояние выбора периода статистики.
@@ -79,7 +84,6 @@ public class StatsPeriodState implements DialogState {
             MoodRepository moodRepository,
             MoodAnalyticsService analyticsService,
             Clock clock,
-            StatsFormatter statsFormatter,
             StatsKeyboard statsKeyboard
     ) {
         this.sessionStore = Objects.requireNonNull(sessionStore, "sessionStore не может быть null");
@@ -87,7 +91,6 @@ public class StatsPeriodState implements DialogState {
         this.analyticsService = Objects.requireNonNull(analyticsService, "analyticsService не может быть null");
         this.clock = Objects.requireNonNull(clock, "clock не может быть null")
                 .withZone(ZoneOffset.ofHours(3));
-        this.statsFormatter = Objects.requireNonNull(statsFormatter, "statsFormatter не может быть null");
         this.statsKeyboard = Objects.requireNonNull(statsKeyboard, "statsKeyboard не может быть null");
     }
 
@@ -122,7 +125,7 @@ public class StatsPeriodState implements DialogState {
             return NO_ENTRIES;
         }
         MoodStatistics statistics = analyticsService.calculate(entries);
-        return statsFormatter.format(period, from, toExclusive, statistics);
+        return format(period, from, toExclusive, statistics);
     }
 
     /**
@@ -138,5 +141,79 @@ public class StatsPeriodState implements DialogState {
             }
         }
         return null;
+    }
+
+    /**
+     * Формирует итоговое сообщение пользователю
+     *
+     * @param period      выбранный календарный период
+     * @param from        начало периода включительно
+     * @param toExclusive конец периода исключительно
+     * @param statistics  рассчитанные показатели
+     * @return текст статистики для пользователя
+     */
+    private String format(
+            StatisticsPeriod period,
+            LocalDateTime from,
+            LocalDateTime toExclusive,
+            MoodStatistics statistics) {
+        DecimalFormat averageFormatter = new DecimalFormat("0.00");
+
+        return "\uD83D\uDCCA Статистика за " +
+                period.getDisplayName() +
+                " (" +
+                from.format(dateFormatter) +
+                " - " +
+                toExclusive.minusDays(1).format(dateFormatter) +
+                ")\n" +
+                "Средняя оценка: " +
+                averageFormatter.format(statistics.averageScore()) +
+                "/10\n" +
+                "Лучший день: " +
+                formatEntry(statistics.bestDay()) +
+                "\n" +
+                "Худший день: " +
+                formatEntry(statistics.worstDay()) +
+                "\n" +
+                "Самая частая сфера: " +
+                statistics.mostFrequentSphere().getDisplayName() +
+                " (" +
+                statistics.sphereCount() +
+                " " +
+                getMarkWord(statistics.sphereCount()) +
+                ")";
+    }
+
+    /**
+     * Формирует дату, время и оценку одной отметки
+     *
+     * @param entry отметка пользователя
+     * @return отформатированный текст
+     */
+    private String formatEntry(MoodEntry entry) {
+        return entry.createdAt().format(dateTimeFormatter)
+                + " - " + entry.score() + "/10";
+    }
+
+
+    /**
+     * Возвращает правильную форму слова "отметка" для заданного количества
+     *
+     * @param count количество отметок
+     * @return правильная форма слова "отметка"
+     */
+    private String getMarkWord(int count) {
+        int lastTwoDigits = count % 100;
+        if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+            return "отметок";
+        }
+        int lastDigit = count % 10;
+        if (lastDigit == 1) return "отметка";
+        if (lastDigit >= 2 && lastDigit <= 4) {
+            return "отметки";
+        }
+        return "отметок";
+
+
     }
 }
