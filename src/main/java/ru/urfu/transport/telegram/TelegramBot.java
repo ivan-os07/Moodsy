@@ -1,22 +1,25 @@
 package ru.urfu.transport.telegram;
 
 import org.telegram.telegrambots.longpolling.TelegramBotsLongPollingApplication;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageText;
+import org.telegram.telegrambots.meta.api.objects.CallbackQuery;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 
 import java.util.List;
-import java.util.UUID;
+import java.util.Objects;
 
 import org.telegram.telegrambots.client.okhttp.OkHttpTelegramClient;
-import ru.urfu.commands.BotResponse;
-import ru.urfu.commands.CommandDispatcher;
+import ru.urfu.MoodsyBot;
+import ru.urfu.application.BotResponse;
 import ru.urfu.model.PlatformIdentity;
 import ru.urfu.model.PlatformType;
-import ru.urfu.service.UserService;
 
 /**
  * Класс, реализующий Telegram-бота.
@@ -29,61 +32,120 @@ public class TelegramBot implements LongPollingUpdateConsumer {
     private final TelegramClient telegramClient;
 
     /**
-     * Диспетчер для маршрутизации команд.
-     */
-    private final CommandDispatcher dispatcher;
-
-    /**
      * Токен для доступа к Telegram API.
      */
     private final String botToken;
-    /**
-     * Сервис поиска, создания и связывания пользователей с аккаунтами платформ
-     */
-    private final UserService userService;
 
     /**
-     * Инициализирует бота с заданным токеном.
-     *
-     * @param botToken    токен для доступа к Telegram API
-     * @param dispatcher  диспетчер для обработки команд
-     * @param userService сервис поиска и создания пользователей
+     * Точка входа ядра бота для обработки запросов.
      */
-    public TelegramBot(String botToken, CommandDispatcher dispatcher, UserService userService) {
-        this.telegramClient = new OkHttpTelegramClient(botToken);
-        this.botToken = botToken;
-        this.dispatcher = dispatcher;
-        this.userService = userService;
+    private final MoodsyBot bot;
+
+    /**
+     * Сборка inline-клавиатур
+     */
+    private final TelegramKeyboardFactory keyboardFactory;
+
+    /**
+     * Инициализирует бота с заданным токеном и ядром обработки запросов.
+     *
+     * @param botToken токен для доступа к Telegram API
+     * @param bot      точка входа ядра бота
+     * @throws NullPointerException если {@code botToken} или {@code bot} равны {@code null}
+     */
+    public TelegramBot(String botToken, MoodsyBot bot) {
+        this.botToken = Objects.requireNonNull(botToken, "botToken не может быть null");
+        this.bot = Objects.requireNonNull(bot, "bot не может быть null");
+        this.telegramClient = new OkHttpTelegramClient(this.botToken);
+        this.keyboardFactory = new TelegramKeyboardFactory();
     }
 
     @Override
     public void consume(List<Update> updates) {
+
         for (Update update : updates) {
-            if (!update.hasMessage() || !update.getMessage().hasText()) {
-                continue;
-            }
-            Message message = update.getMessage();
-            if (message.getFrom() == null) {
-                continue;
-            }
-
-
-            String chatId = String.valueOf(update.getMessage().getChatId());
-            String platformUserId = String.valueOf(message.getFrom().getId());
-            PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
-            UUID userId = userService.getOrCreateUserId(identity);
-
-            BotResponse response = this.dispatcher.handle(userId, message.getText());
-
-            SendMessage sendMessage = new SendMessage(chatId, response.text());
-
             try {
-                telegramClient.execute(sendMessage);
+                if (update.hasCallbackQuery()) {
+                    handleCallBack(update);
+                } else if (update.hasMessage()
+                        && update.getMessage().hasText()) {
+                    handleMessage(update);
+                }
             } catch (TelegramApiException e) {
                 e.printStackTrace();
-            }
 
+            }
         }
+    }
+
+    /**
+     * Обработка обычного сообщения
+     *
+     * @param update обновление Telegram с текстовым сообщением
+     * @throws TelegramApiException если Telegram API отклоняет отправку
+     */
+
+    private void handleMessage(Update update) throws TelegramApiException {
+        Message message = update.getMessage();
+        if (message.getFrom() == null) {
+            return;
+        }
+
+
+        String chatId = String.valueOf(message.getChatId());
+
+        String platformUserId = String.valueOf(message.getFrom().getId());
+        PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
+        BotResponse response = bot.handle(identity, message.getText());
+        SendMessage sendMessage = new SendMessage(chatId, response.text());
+
+        if (response.keyboard() != null) {
+            sendMessage.setReplyMarkup(keyboardFactory.createKeyboard(response.keyboard()));
+        }
+
+
+        telegramClient.execute(sendMessage);
+    }
+
+    /**
+     * Обрабатывает Callback запрос, передает его в FSM и обновляет исходное сообщение
+     *
+     * @param update обновление Telegram с callback запросом
+     * @throws TelegramApiException если Tg API отклоняет отправку или изменение сообщения
+     */
+    private void handleCallBack(Update update) throws TelegramApiException {
+        CallbackQuery callbackQuery = update.getCallbackQuery();
+        AnswerCallbackQuery answer = new AnswerCallbackQuery(callbackQuery.getId());
+        telegramClient.execute(answer);
+        if (callbackQuery.getMessage() == null || callbackQuery.getFrom() == null) {
+            return;
+        }
+        String chatId = String.valueOf(callbackQuery.getMessage().getChatId());
+        Integer messageId = callbackQuery.getMessage().getMessageId();
+        String platformUserId = String.valueOf(callbackQuery.getFrom().getId());
+        PlatformIdentity identity = new PlatformIdentity(PlatformType.TELEGRAM, platformUserId);
+        BotResponse response = bot.handle(identity, callbackQuery.getData());
+
+        InlineKeyboardMarkup keyboard = response.keyboard() != null
+                ? keyboardFactory.createKeyboard(response.keyboard())
+                : keyboardFactory.createEmptyKeyboard();
+
+        EditMessageText editMessage = new EditMessageText(
+                chatId,
+                messageId,
+                null,
+                response.text(),
+                null,
+                null,
+                keyboard,
+                null,
+                null,
+                null,
+                null
+        );
+
+        telegramClient.execute(editMessage);
+
     }
 
     /**
@@ -96,6 +158,7 @@ public class TelegramBot implements LongPollingUpdateConsumer {
                      new TelegramBotsLongPollingApplication()) {
             botsApplication.registerBot(this.botToken, this);
             System.out.println("Бот успешно запущен и слушает обновления...");
+
             Thread.currentThread().join();
         } catch (Exception e) {
             e.printStackTrace();
