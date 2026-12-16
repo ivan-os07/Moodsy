@@ -29,6 +29,9 @@ class HistoryCommandTest {
      */
     private final UUID userId = UUID.fromString("00000000-0000-0000-0000-000000006767");
 
+    /**
+     * Создаёт репозиторий и команду /history перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         repository = new InMemoryMoodRepository();

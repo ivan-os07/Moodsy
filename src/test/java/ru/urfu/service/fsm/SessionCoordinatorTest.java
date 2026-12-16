@@ -279,6 +279,9 @@ class SessionCoordinatorTest {
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
     }
 
+    /**
+     * Проверяет, что неподдерживаемый тип сессии приводит к {@link IllegalStateException}.
+     */
     @Test
     void testHandleUnsupportedSessionTypeThrows() {
         UserSession unsupportedSession = () -> SessionCoordinatorTest.this.userId;

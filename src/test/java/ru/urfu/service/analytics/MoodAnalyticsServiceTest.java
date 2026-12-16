@@ -21,6 +21,9 @@ class MoodAnalyticsServiceTest {
      */
     private MoodAnalyticsService service;
 
+    /**
+     * Создаёт сервис аналитики настроения перед каждым тестом.
+     */
     @BeforeEach
     void setUp() {
         service = new MoodAnalyticsService();
