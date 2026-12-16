@@ -1,5 +1,6 @@
 package ru.urfu.commands;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
@@ -9,8 +10,6 @@ import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
-
-import org.junit.jupiter.api.Assertions;
 
 /**
  * Тестирование команды /history

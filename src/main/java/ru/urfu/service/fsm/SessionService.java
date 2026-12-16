@@ -34,6 +34,10 @@ public class SessionService {
 
     /**
      * Входные состояния сценариев, поиск по типу диалога.
+     * Инвариант: каждому значению {@link DialogType} должно соответствовать
+     * зарегистрированное входное состояние. Синхронность enum и этой карты
+     * поддерживается вручную в конструкторе — при добавлении нового типа
+     * диалога нужно не забыть добавить его состояние сюда.
      */
     private final Map<DialogType, DialogState> entryStates;
 
@@ -58,7 +62,8 @@ public class SessionService {
         Objects.requireNonNull(linkService, "linkService не может быть null");
 
         MoodAnalyticsService analyticsService = new MoodAnalyticsService();
-
+        /* см замечание про инвариантность
+        (очевидно, что без DialogType.NAME мы не зарегистрируем команду)*/
         this.entryStates = Map.of(
                 DialogType.CHECKIN, new CheckinEntryState(
                         sessionStore,
@@ -96,10 +101,7 @@ public class SessionService {
         Objects.requireNonNull(userId, "userId не может быть null");
         Objects.requireNonNull(dialogType, "dialogType не может быть null");
 
-        DialogState state = Optional.ofNullable(entryStates.get(dialogType))
-                .orElseThrow(() -> new IllegalStateException(
-                        "Не зарегистрировано входное состояние для диалога: " + dialogType
-                ));
+        DialogState state = entryStates.get(dialogType);
 
         return state.handle(userId, normalize(text));
     }

@@ -5,26 +5,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.inmemory.InMemoryMoodRepository;
-import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.checkin.CheckinEntryState;
-import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.checkin.ScoreState;
 import ru.urfu.service.fsm.checkin.SphereState;
-import ru.urfu.service.fsm.stats.StatsEntryState;
-import ru.urfu.service.fsm.stats.StatsFormatter;
-import ru.urfu.service.fsm.stats.StatsKeyboard;
 import ru.urfu.service.fsm.stats.StatsPeriodState;
 import ru.urfu.service.fsm.verify.VerifyCodeState;
-import ru.urfu.service.fsm.verify.VerifyEntryState;
-import ru.urfu.service.fsm.verify.VerifyKeyboardFactory;
 import ru.urfu.service.link.LinkCodeStore;
 import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Map;
 import java.util.UUID;
+
 
 /**
  * Тестирование координатора диалогов {@link SessionService}.
@@ -41,10 +33,6 @@ class SessionServiceTest {
      */
     private InMemoryMoodRepository moodRepository;
 
-    /**
-     * Входные состояния сценариев по типам диалогов.
-     */
-    private Map<DialogType, DialogState> entryStates;
 
     /**
      * Тестируемый координатор.
@@ -55,7 +43,17 @@ class SessionServiceTest {
      * Идентификатор тестового пользователя.
      */
     private UUID userId;
-
+    /**
+     * Источник текущего времени
+     */
+    private Clock clock = Clock.fixed(
+            Instant.parse("2026-11-02T12:00:00Z"),
+            ZoneOffset.UTC
+    );
+    /**
+     * Сервис связывания аккаунтов
+     */
+    LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
     /**
      * Создаёт координатор с реальными входными состояниями на in-memory зависимостях.
      */
@@ -63,33 +61,8 @@ class SessionServiceTest {
     void setUp() {
         sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
-        Clock clock = Clock.fixed(
-                Instant.parse("2026-11-02T12:00:00Z"),
-                ZoneOffset.UTC
-        );
-        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
-        entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        moodRepository,
-                        clock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        moodRepository,
-                        new MoodAnalyticsService(),
-                        clock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
-        );
-        coordinator = new SessionService(sessionStore, entryStates);
+
+        coordinator = new SessionService(sessionStore, moodRepository, clock, linkService);
         userId = UUID.randomUUID();
     }
 
@@ -98,7 +71,7 @@ class SessionServiceTest {
      */
     @Test
     void testStartCheckinStoresScoreState() {
-        BotResponse response = coordinator.start(userId, DialogType.CHECKIN);
+        BotResponse response = coordinator.handle(userId, "", DialogType.CHECKIN);
 
         Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
         Assertions.assertNotNull(response.keyboard());
@@ -113,7 +86,7 @@ class SessionServiceTest {
      */
     @Test
     void testStartStatsStoresStatsPeriodState() {
-        BotResponse response = coordinator.start(userId, DialogType.STATS);
+        BotResponse response = coordinator.handle(userId, "", DialogType.STATS);
 
         Assertions.assertEquals("Выберите период статистики:", response.text());
         Assertions.assertNotNull(response.keyboard());
@@ -128,7 +101,7 @@ class SessionServiceTest {
      */
     @Test
     void testStartVerifyStoresVerifyCodeState() {
-        BotResponse response = coordinator.start(userId, DialogType.VERIFY);
+        BotResponse response = coordinator.handle(userId, "", DialogType.VERIFY);
 
         Assertions.assertEquals(
                 "Для привязки новой платформы введите код",
@@ -146,7 +119,7 @@ class SessionServiceTest {
      */
     @Test
     void testHandleVerifyInputRoutesToVerifyState() {
-        coordinator.start(userId, DialogType.VERIFY);
+        coordinator.handle(userId, "", DialogType.VERIFY);
 
         BotResponse response = coordinator.handle(userId, "не-код");
 
@@ -160,9 +133,9 @@ class SessionServiceTest {
      */
     @Test
     void testStartReplacesExistingSession() {
-        coordinator.start(userId, DialogType.CHECKIN);
+        coordinator.handle(userId, "", DialogType.CHECKIN);
 
-        coordinator.start(userId, DialogType.STATS);
+        coordinator.handle(userId, "", DialogType.STATS);
 
         DialogState state = sessionStore.findById(userId).orElseThrow();
 
@@ -171,13 +144,16 @@ class SessionServiceTest {
     }
 
     /**
-     * Проверяет, что ввод без открытой сессии возвращает подсказку.
+     * Проверяет, что ввод без открытой сессии вызывает исключение.
      */
     @Test
     void testHandleWithoutActiveSessionReturnsNoSession() {
-        BotResponse response = coordinator.handle(userId, "7");
 
-        Assertions.assertEquals("Активного диалога нет.", response.text());
+        IllegalStateException exception = Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> coordinator.handle(userId, "7")
+        );
+        Assertions.assertEquals("Активный диалог не найден для пользователя: " + userId, exception.getMessage());
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
     }
 
@@ -186,7 +162,7 @@ class SessionServiceTest {
      */
     @Test
     void testHandleCheckinInputUpdatesState() {
-        coordinator.start(userId, DialogType.CHECKIN);
+        coordinator.handle(userId, "", DialogType.CHECKIN);
 
         BotResponse response = coordinator.handle(userId, "7");
 
@@ -206,7 +182,7 @@ class SessionServiceTest {
      */
     @Test
     void testHandleStatsInputFinishesSession() {
-        coordinator.start(userId, DialogType.STATS);
+        coordinator.handle(userId, "", DialogType.STATS);
 
         BotResponse response = coordinator.handle(userId, "week");
 
@@ -220,7 +196,7 @@ class SessionServiceTest {
      */
     @Test
     void testHandleCheckinRejectFinishesSession() {
-        coordinator.start(userId, DialogType.CHECKIN);
+        coordinator.handle(userId, "", DialogType.CHECKIN);
         coordinator.handle(userId, "7");
         coordinator.handle(userId, "Дела");
         coordinator.handle(userId, "заметка");
@@ -241,8 +217,8 @@ class SessionServiceTest {
     void testSessionsOfDifferentUsersAreIndependent() {
         UUID anotherUserId = UUID.randomUUID();
 
-        coordinator.start(userId, DialogType.CHECKIN);
-        coordinator.start(anotherUserId, DialogType.STATS);
+        coordinator.handle(userId, "", DialogType.CHECKIN);
+        coordinator.handle(anotherUserId, "", DialogType.STATS);
 
         coordinator.handle(userId, "7");
 
@@ -263,7 +239,7 @@ class SessionServiceTest {
      */
     @Test
     void testCancelRemovesSession() {
-        coordinator.start(userId, DialogType.CHECKIN);
+        coordinator.handle(userId, "", DialogType.CHECKIN);
 
         coordinator.cancel(userId);
 
@@ -297,23 +273,6 @@ class SessionServiceTest {
         Assertions.assertFalse(coordinator.hasActiveSession(userId));
     }
 
-    /**
-     * Проверяет, что запуск незарегистрированного типа диалога приводит к исключению.
-     */
-    @Test
-    void testStartUnregisteredDialogTypeThrows() {
-        SessionService emptyCoordinator = new SessionService(sessionStore, Map.of());
-
-        IllegalStateException exception = Assertions.assertThrows(
-                IllegalStateException.class,
-                () -> emptyCoordinator.start(userId, DialogType.CHECKIN)
-        );
-
-        Assertions.assertEquals(
-                "Не зарегистрировано входное состояние для диалога: CHECKIN",
-                exception.getMessage()
-        );
-    }
 
     /**
      * Проверяет, что конструктор отклоняет {@code null}-хранилище состояний.
@@ -322,23 +281,51 @@ class SessionServiceTest {
     void testConstructorRejectsNullSessionStore() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionService(null, entryStates)
+                () -> new SessionService(null, moodRepository, clock, linkService)
         );
 
         Assertions.assertEquals("sessionStore не может быть null", exception.getMessage());
     }
 
     /**
-     * Проверяет, что конструктор отклоняет {@code null}-карту входных состояний.
+     * Проверяет, что конструктор отклоняет {@code null}- хранилище отметок.
      */
     @Test
-    void testConstructorRejectsNullEntryStates() {
+    void testConstructorRejectsNullMoodRepository() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> new SessionService(sessionStore, null)
+                () -> new SessionService(sessionStore, null, clock, linkService)
         );
 
-        Assertions.assertEquals("entryStates не может быть null", exception.getMessage());
+        Assertions.assertEquals("moodRepository не может быть null", exception.getMessage());
+    }
+
+    /**
+     * Проверяет, что конструктор отклоняет {@code null}-часы.
+     */
+    @Test
+    void testConstructorRejectsNullClock() {
+        NullPointerException exception = Assertions.assertThrows(
+                NullPointerException.class,
+                () -> new SessionService(sessionStore, moodRepository, null, linkService)
+        );
+
+
+        Assertions.assertEquals("clock не может быть null", exception.getMessage());
+    }
+
+    /**
+     * Проверяет, что конструктор отклоняет {@code null}-сервис линковки.
+     */
+    @Test
+    void testConstructorRejectsNullLinkService() {
+        NullPointerException exception = Assertions.assertThrows(
+                NullPointerException.class,
+                () -> new SessionService(sessionStore, moodRepository, clock, null)
+        );
+
+
+        Assertions.assertEquals("linkService не может быть null", exception.getMessage());
     }
 
     /**
@@ -349,7 +336,7 @@ class SessionServiceTest {
     void testStartRejectsNullUserId() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> coordinator.start(null, DialogType.CHECKIN)
+                () -> coordinator.handle(null, "", DialogType.CHECKIN)
         );
 
         Assertions.assertEquals("userId не может быть null", exception.getMessage());
@@ -363,7 +350,7 @@ class SessionServiceTest {
     void testStartRejectsNullDialogType() {
         NullPointerException exception = Assertions.assertThrows(
                 NullPointerException.class,
-                () -> coordinator.start(userId, null)
+                () -> coordinator.handle(userId, "", null)
         );
 
         Assertions.assertEquals("dialogType не может быть null", exception.getMessage());
@@ -409,5 +396,18 @@ class SessionServiceTest {
         );
 
         Assertions.assertEquals("userId не может быть null", exception.getMessage());
+    }
+
+    /**
+     * Тестируем заявленную инвариантность
+     */
+    @Test
+    void everyDialogTypeHasRegisteredEntryState() {
+        for (DialogType type : DialogType.values()) {
+            Assertions.assertDoesNotThrow(
+                    () -> coordinator.handle(UUID.randomUUID(), "", type),
+                    "Не зарегистрировано входное состояние для " + type
+            );
+        }
     }
 }

@@ -16,7 +16,10 @@ import ru.urfu.repository.inmemory.InMemoryMoodRepository;
 import ru.urfu.repository.sqlite.Database;
 import ru.urfu.repository.sqlite.SqliteUserRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
-import ru.urfu.service.fsm.*;
+import ru.urfu.service.fsm.DialogState;
+import ru.urfu.service.fsm.DialogType;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionService;
 import ru.urfu.service.fsm.checkin.CheckinEntryState;
 import ru.urfu.service.fsm.checkin.CheckinKeyboardFactory;
 import ru.urfu.service.fsm.stats.StatsEntryState;
@@ -107,28 +110,10 @@ class LinkVerifyFlowFunctionalTest {
                 new LinkCodeStore(),
                 userRepository
         );
-        Map<DialogType, DialogState> entryStates = Map.of(
-                DialogType.CHECKIN, new CheckinEntryState(
-                        sessionStore,
-                        moodRepository,
-                        clock,
-                        new CheckinKeyboardFactory()
-                ),
-                DialogType.STATS, new StatsEntryState(
-                        sessionStore,
-                        moodRepository,
-                        new MoodAnalyticsService(),
-                        clock,
-                        new StatsFormatter(),
-                        new StatsKeyboard()
-                ),
-                DialogType.VERIFY, new VerifyEntryState(
-                        sessionStore,
-                        linkService,
-                        new VerifyKeyboardFactory()
-                )
+
+        SessionService sessionService = new SessionService(
+                sessionStore, moodRepository, clock, linkService
         );
-        SessionService sessionService = new SessionService(sessionStore, entryStates);
         CommandRegistry registry = new CommandRegistry();
         registry.register(new LinkCommand(linkService));
         registry.register(new VerifyCommand(sessionService));
