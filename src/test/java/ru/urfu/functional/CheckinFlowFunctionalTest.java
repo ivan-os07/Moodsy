@@ -3,21 +3,18 @@ package ru.urfu.functional;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.commands.BotResponse;
-import ru.urfu.commands.CheckinCommand;
-import ru.urfu.commands.CommandDispatcher;
-import ru.urfu.commands.CommandRegistry;
-import ru.urfu.commands.HistoryCommand;
+import ru.urfu.application.BotResponse;
+import ru.urfu.commands.*;
 import ru.urfu.model.MoodEntry;
-import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.repository.MoodRepository;
-import ru.urfu.service.fsm.CheckinFsmService;
-import ru.urfu.service.fsm.InMemoryCheckinSessionStore;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionService;
+import ru.urfu.service.link.LinkCodeStore;
+import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -35,7 +32,7 @@ class CheckinFlowFunctionalTest {
     /**
      * Репозиторий записей: по нему проверяем, что чекин действительно сохранился.
      */
-    private MoodRepository moodRepository;
+    private InMemoryMoodRepository moodRepository;
 
     /**
      * Внутренний идентификатор пользователя, проходящего чекин.
@@ -48,24 +45,22 @@ class CheckinFlowFunctionalTest {
      */
     @BeforeEach
     void setUp() {
-        InMemoryCheckinSessionStore sessionStore = new InMemoryCheckinSessionStore();
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
-        CheckinFsmService checkinFsmService = new CheckinFsmService(sessionStore,
-                moodRepository,
-                Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"),
-                        ZoneOffset.UTC
-                )
-        );
+        Clock clock = Clock.fixed(Instant.parse("2026-11-02T09:00:00Z"), ZoneOffset.UTC);
+        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
+        SessionService sessionService = new SessionService(sessionStore, moodRepository, clock, linkService);
         // Регистрируем команды в хранилище, как это делает Main
         CommandRegistry registry = new CommandRegistry();
-        registry.register(new CheckinCommand(checkinFsmService));
+        registry.register(new CheckinCommand(sessionService));
         registry.register(new HistoryCommand(moodRepository));
-        dispatcher = new CommandDispatcher(registry, checkinFsmService);
+        registry.register(new StatsCommand(sessionService));
+        dispatcher = new CommandDispatcher(registry, sessionService);
     }
 
     /**
      * Полный успешный сценарий с заметкой.
-     * Пользователь: /checkin → 7 → "много тикетов" → /approve → /history.
+     * Пользователь: /checkin → 7 → "дела" → "много тикетов" → /approve → /history.
      * Проверяются: ответы бота, факт сохранения записи и её вид в истории.
      */
     @Test
@@ -73,38 +68,30 @@ class CheckinFlowFunctionalTest {
         // подаём сообщения пользователя
         BotResponse first = dispatcher.handle(userId, "/checkin");
         BotResponse score = dispatcher.handle(userId, "7");
+        BotResponse sphere = dispatcher.handle(userId, "дела");
         BotResponse note = dispatcher.handle(userId, "много тикетов");
         BotResponse approve = dispatcher.handle(userId, "/approve");
 
         // ответы совпадают с диалогом
-        Assertions.assertEquals(
-                "Введите оценку от 1 до 10",
-                first.text()
-        );
-        Assertions.assertEquals(
-                "Добавьте заметку или отправьте /skip",
-                score.text()
-        );
+        Assertions.assertEquals("Введите оценку от 1 до 10", first.text());
+        Assertions.assertEquals("Выберете сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", score.text());
+        Assertions.assertEquals("Добавьте заметку или отправьте /skip", sphere.text());
         Assertions.assertEquals("""
                 📋 Предпросмотр карточки:
                 • Оценка: 7/10
+                • Сфера: Дела
                 • Заметка: много тикетов
                 Подтвердите запись:
                 /approve — сохранить
                 /reject — отменить
                 """, note.text()
         );
-        Assertions.assertEquals(
-                "✅ Запись сохранена.",
-                approve.text()
-        );
+        Assertions.assertEquals("✅ Запись сохранена.", approve.text());
 
         // запись появилась в репозитории с нужными данными
-        List<MoodEntry> savedEntries = moodRepository.findLast(userId, 1);
-        Assertions.assertEquals(1, savedEntries.size());
-        MoodEntry saved = savedEntries.getFirst();
-
+        MoodEntry saved = moodRepository.findLast(userId, 1).getFirst();
         Assertions.assertEquals(7, saved.score());
+        Assertions.assertEquals("Дела", saved.sphere().getDisplayName());
         Assertions.assertEquals("много тикетов", saved.note());
 
         // /history показывает запись (09:00 UTC = 12:00 по Мск)
@@ -112,14 +99,15 @@ class CheckinFlowFunctionalTest {
 
         Assertions.assertEquals("""
                  📅 Ваша история записей:
-                02.11.2026 12:00 - 7/10
+                02.11.2026
+                12:00 - 7/10 - Дела
                 Заметка: много тикетов""", history.text()
         );
     }
 
     /**
      * Полный успешный сценарий без заметки.
-     * Пользователь: /checkin → 8 → /skip → /approve → /history.
+     * Пользователь: /checkin → 8 → "дела" → /skip → /approve → /history.
      * Проверяются: ответы бота, факт сохранения записи и её вид в истории.
      */
     @Test
@@ -127,22 +115,19 @@ class CheckinFlowFunctionalTest {
         // подаём сообщения пользователя
         BotResponse first = dispatcher.handle(userId, "/checkin");
         BotResponse score = dispatcher.handle(userId, "8");
+        BotResponse sphere = dispatcher.handle(userId, "дела");
         BotResponse note = dispatcher.handle(userId, "/skip");
         BotResponse approve = dispatcher.handle(userId, "/approve");
 
         // ответы совпадают с диалогом
-        Assertions.assertEquals(
-                "Введите оценку от 1 до 10",
-                first.text()
-        );
-        Assertions.assertEquals(
-                "Добавьте заметку или отправьте /skip",
-                score.text()
-        );
+        Assertions.assertEquals("Введите оценку от 1 до 10", first.text());
+        Assertions.assertEquals("Выберете сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", score.text());
+        Assertions.assertEquals("Добавьте заметку или отправьте /skip", sphere.text());
 
         Assertions.assertEquals("""
                 📋 Предпросмотр карточки:
                 • Оценка: 8/10
+                • Сфера: Дела
                 • Заметка:
                 Подтвердите запись:
                 /approve — сохранить
@@ -150,18 +135,12 @@ class CheckinFlowFunctionalTest {
                 """, note.text()
         );
 
-        Assertions.assertEquals(
-                "✅ Запись сохранена.",
-                approve.text()
-        );
+        Assertions.assertEquals("✅ Запись сохранена.", approve.text());
 
         // запись появилась в репозитории с нужными данными
-        List<MoodEntry> savedEntries = moodRepository.findLast(userId, 1);
-        Assertions.assertEquals(1, savedEntries.size());
-
-        MoodEntry saved = savedEntries.getFirst();
-
+        MoodEntry saved = moodRepository.findLast(userId, 1).getFirst();
         Assertions.assertEquals(8, saved.score());
+        Assertions.assertEquals("Дела", saved.sphere().getDisplayName());
         Assertions.assertEquals("", saved.note());
 
         // /history показывает запись (09:00 UTC = 12:00 по Мск)
@@ -169,45 +148,37 @@ class CheckinFlowFunctionalTest {
 
         Assertions.assertEquals("""
                  📅 Ваша история записей:
-                02.11.2026 12:00 - 8/10""", history.text()
+                02.11.2026
+                12:00 - 8/10 - Дела""", history.text()
         );
+
     }
 
 
     /**
-     * Сценарий выхода из диалога создания заметки.
+     * Сценарий выхода из диалога создания сферы.
      * Пользователь: /checkin → 1 → /exit.
      * Проверяются: ответы бота, факт несохранения записи и не появления её в истории.
      */
     @Test
-    void testExitPath() {
+    void testExitFromSpherePath() {
         // подаём сообщения пользователя
         BotResponse first = dispatcher.handle(userId, "/checkin");
         BotResponse score = dispatcher.handle(userId, "1");
         BotResponse exit = dispatcher.handle(userId, "/exit");
 
         // ответы совпадают с диалогом
-        Assertions.assertEquals(
-                "Введите оценку от 1 до 10",
-                first.text()
-        );
-        Assertions.assertEquals(
-                "Добавьте заметку или отправьте /skip",
-                score.text()
-        );
-        Assertions.assertEquals(
-                "Сессия завершена без сохранения отметки",
-                exit.text()
-        );
+        Assertions.assertEquals("Введите оценку от 1 до 10", first.text());
+        Assertions.assertEquals("Выберете сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n", score.text());
+        Assertions.assertEquals("Диалог отменён.", exit.text());
 
-        Assertions.assertTrue(moodRepository.findLast(userId, 100).isEmpty());
+        // запись не появилась в репозитории
+        Assertions.assertTrue(moodRepository.findLast(userId, 1).isEmpty());
 
         // /history подсказывает, что заметок нет
         BotResponse history = dispatcher.handle(userId, "/history");
-        Assertions.assertEquals(
-                "История пуста. Попробуйте использовать команду /checkin",
-                history.text()
-        );
+        Assertions.assertEquals("История пуста. Попробуйте использовать команду /checkin", history.text());
+
     }
 
     /**
@@ -216,74 +187,63 @@ class CheckinFlowFunctionalTest {
      * Проверяются: ответы бота (сообщение об ошибке), факт несохранения записи и не появления её в истории.
      */
     @Test
-    void testCheckinWithArgsReturnsError() {
+    void testPathUsingArgs() {
         // подаём сообщения пользователя
         BotResponse first = dispatcher.handle(userId, "/checkin 1");
 
         // ответы совпадают с диалогом
-        Assertions.assertEquals(
-                "❌ Команда /checkin вызывается без параметров.",
-                first.text()
-        );
+        Assertions.assertEquals("❌ Команда /checkin вызывается без параметров.", first.text());
 
-        Assertions.assertTrue(moodRepository.findLast(userId, 100).isEmpty());
+        // запись не появилась в репозитории
+        Assertions.assertTrue(moodRepository.findLast(userId, 1).isEmpty());
 
         // /history подсказывает, что заметок нет
         BotResponse history = dispatcher.handle(userId, "/history");
-        Assertions.assertEquals(
-                "История пуста. Попробуйте использовать команду /checkin",
-                history.text()
-        );
+        Assertions.assertEquals("История пуста. Попробуйте использовать команду /checkin", history.text());
     }
 
     /**
      * Сценарий использования команды /back. Сначала идем до шага PREVIEW,
      * а потом возвращаемся назад, пытаясь применить команду /back на первом шаге.
-     * Пользователь: /checkin → 8 → много тикетов → /back → /back → /back → /exit → /history.
+     * Пользователь: /checkin → 8 → дела → много тикетов → /back → /back → /back → /back → /exit → /history.
      * Проверяются: ответы бота (сообщение об ошибке), факт несохранения записи и не появления её в истории.
      */
     @Test
-    void testBackNavigationAndExitWithoutSaving() {
+    void testCheckinShouldNotSaveEntryWhenUserCancels() {
         // подаём сообщения пользователя
         dispatcher.handle(userId, "/checkin");
-        dispatcher.handle(userId, "8");
+        dispatcher.handle(userId, "7");
+        dispatcher.handle(userId, "дела");
         dispatcher.handle(userId, "много тикетов");
 
         BotResponse backToNote = dispatcher.handle(userId, "/back");
+        BotResponse backToSphere = dispatcher.handle(userId, "/back");
         BotResponse backToScore = dispatcher.handle(userId, "/back");
         BotResponse backWrong = dispatcher.handle(userId, "/back");
 
         // ответы совпадают с диалогом
-        Assertions.assertEquals(
-                "Добавьте заметку или отправьте /skip",
-                backToNote.text()
+        Assertions.assertEquals("Добавьте заметку или отправьте /skip", backToNote.text());
+        Assertions.assertEquals("Выберете сферу из предложенных:\nДела, Общение, Здоровье, Отдых\n",
+                backToSphere.text()
         );
-        Assertions.assertEquals(
-                "Введите оценку от 1 до 10",
-                backToScore.text()
-        );
-        Assertions.assertEquals(
-                "❌ Вы на первом шаге, вернуться назад нельзя.",
-                backWrong.text()
-        );
+        Assertions.assertEquals("Введите оценку от 1 до 10", backToScore.text());
+        Assertions.assertEquals("❌ Вы на первом шаге, вернуться назад нельзя.", backWrong.text());
 
 
         dispatcher.handle(userId, "/exit");
 
-        Assertions.assertTrue(moodRepository.findLast(userId, 100).isEmpty());
+        // запись не появилась в репозитории
+        Assertions.assertTrue(moodRepository.findLast(userId, 1).isEmpty());
 
         // /history подсказывает, что заметок нет
         BotResponse history = dispatcher.handle(userId, "/history");
-        Assertions.assertEquals(
-                "История пуста. Попробуйте использовать команду /checkin",
-                history.text()
-        );
+        Assertions.assertEquals("История пуста. Попробуйте использовать команду /checkin", history.text());
 
     }
 
     /**
-     * Проверяет, что параллельные диалоги двух пользователей не влияют друг на друга
-     * и их записи в истории изолированы.
+     * Проверяет, что параллельные диалоги двух пользователей не влияют друг на друга,
+     * а их записи в истории остаются изолированными.
      */
     @Test
     void testParallelDialogsOfTwoUsersAreIsolated() {
@@ -295,29 +255,31 @@ class CheckinFlowFunctionalTest {
         dispatcher.handle(userId, "9");
         dispatcher.handle(secondUserId, "3");
 
+        dispatcher.handle(userId, "дела");
+        dispatcher.handle(secondUserId, "отдых");
+
         dispatcher.handle(userId, "отличный день");
         dispatcher.handle(secondUserId, "/exit");
 
         BotResponse approveFirst = dispatcher.handle(userId, "/approve");
-        Assertions.assertEquals(
-                "✅ Запись сохранена.",
-                approveFirst.text()
-        );
+
+        Assertions.assertEquals("✅ Запись сохранена.", approveFirst.text());
 
         BotResponse firstHistory = dispatcher.handle(userId, "/history");
+
         Assertions.assertEquals("""
                  📅 Ваша история записей:
-                02.11.2026 12:00 - 9/10
+                02.11.2026
+                12:00 - 9/10 - Дела
                 Заметка: отличный день""", firstHistory.text()
         );
 
-        BotResponse secondHistory = dispatcher.handle(
-                secondUserId,
-                "/history"
-        );
+        BotResponse secondHistory = dispatcher.handle(secondUserId, "/history");
+
         Assertions.assertEquals(
                 "История пуста. Попробуйте использовать команду /checkin",
                 secondHistory.text()
         );
     }
+
 }

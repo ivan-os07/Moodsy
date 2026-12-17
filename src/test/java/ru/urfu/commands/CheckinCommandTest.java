@@ -3,9 +3,12 @@ package ru.urfu.commands;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import ru.urfu.repository.InMemoryMoodRepository;
-import ru.urfu.service.fsm.CheckinFsmService;
-import ru.urfu.service.fsm.InMemoryCheckinSessionStore;
+import ru.urfu.application.BotResponse;
+import ru.urfu.repository.inmemory.InMemoryMoodRepository;
+import ru.urfu.service.fsm.InMemorySessionStore;
+import ru.urfu.service.fsm.SessionService;
+import ru.urfu.service.link.LinkCodeStore;
+import ru.urfu.service.link.LinkService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -20,7 +23,7 @@ class CheckinCommandTest {
     /**
      * Сообщение о вызове команды с параметрами.
      */
-    private static final String ARGS_ERROR =
+    private final String ARGS_ERROR =
             "❌ Команда /checkin вызывается без параметров.";
 
     /**
@@ -29,9 +32,9 @@ class CheckinCommandTest {
     private final UUID userId = UUID.fromString("00000000-0000-0000-0000-000000006767");
 
     /**
-     * Хранилище сессий чекина.
+     * Координатор диалоговых сессий.
      */
-    private InMemoryCheckinSessionStore sessionStore;
+    private SessionService sessionService;
 
     /**
      * Репозиторий записей настроения.
@@ -48,11 +51,12 @@ class CheckinCommandTest {
      */
     @BeforeEach
     void setUp() {
-        sessionStore = new InMemoryCheckinSessionStore();
+        InMemorySessionStore sessionStore = new InMemorySessionStore();
         moodRepository = new InMemoryMoodRepository();
         Clock clock = Clock.fixed(Instant.parse("2026-11-02T12:00:00Z"), ZoneId.of("Europe/Moscow"));
-        CheckinFsmService checkinFsmService = new CheckinFsmService(sessionStore, moodRepository, clock);
-        command = new CheckinCommand(checkinFsmService);
+        LinkService linkService = new LinkService(new LinkCodeStore(), (_, _) -> true);
+        sessionService = new SessionService(sessionStore, moodRepository,  clock, linkService);
+        command = new CheckinCommand(sessionService);
     }
 
     /**
@@ -60,10 +64,10 @@ class CheckinCommandTest {
      */
     @Test
     void testExecute_withoutArgs_startsDialog() {
-        Assertions.assertEquals("Введите оценку от 1 до 10",
-                command.execute(userId, new String[]{}));
+        BotResponse response = command.execute(userId, new String[]{});
 
-        Assertions.assertTrue(sessionStore.hasSession(userId));
+        Assertions.assertEquals("Введите оценку от 1 до 10", response.text());
+        Assertions.assertTrue(sessionService.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
     }
 
@@ -73,11 +77,11 @@ class CheckinCommandTest {
      */
     @Test
     void testExecute_withArgs_returnsArgsError() {
-        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"8"}));
-        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"abc"}));
-        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"6", "7"}));
+        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"8"}).text());
+        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"abc"}).text());
+        Assertions.assertEquals(ARGS_ERROR, command.execute(userId, new String[]{"6", "7"}).text());
 
-        Assertions.assertFalse(sessionStore.hasSession(userId));
+        Assertions.assertFalse(sessionService.hasActiveSession(userId));
         Assertions.assertTrue(moodRepository.findLast(userId, 10).isEmpty());
     }
 

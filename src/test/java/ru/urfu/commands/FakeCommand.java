@@ -1,5 +1,7 @@
 package ru.urfu.commands;
 
+import ru.urfu.application.BotResponse;
+
 import java.util.UUID;
 
 /**
@@ -67,11 +69,11 @@ public class FakeCommand implements BotCommand {
     }
 
     @Override
-    public String execute(UUID userId, String[] args) {
+    public BotResponse execute(UUID userId, String[] args) {
         lastUserId = userId;
         lastArgs = args;
         callCount++;
-        return response;
+        return new BotResponse(response);
     }
 
     /**

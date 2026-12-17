@@ -37,3 +37,9 @@ build/
 
 .env
 AGENT.md
+
+### SQLite  ###
+*.db
+*.db-wal
+*.db-shm
+*.db-journal

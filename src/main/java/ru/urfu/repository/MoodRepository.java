@@ -1,8 +1,9 @@
 package ru.urfu.repository;
 
 import ru.urfu.model.MoodEntry;
+
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -28,4 +29,14 @@ public interface MoodRepository {
      * @return список последних записей
      */
     List<MoodEntry> findLast(UUID userId, int limit);
+
+    /**
+     * Возвращает записи пользователя за указанный период
+     *
+     * @param userId идентификатор пользователя
+     * @param from начало периода включительно
+     * @param to конец периода исключительно
+     * @return записи пользователя за указанный период
+     */
+    List<MoodEntry> findByPeriod(UUID userId, LocalDateTime from, LocalDateTime to);
 }

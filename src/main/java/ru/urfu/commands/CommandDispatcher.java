@@ -1,16 +1,25 @@
 package ru.urfu.commands;
 
-import ru.urfu.service.fsm.CheckinFsmService;
+import ru.urfu.application.BotResponse;
+import ru.urfu.service.fsm.SessionService;
 
-import java.util.Arrays;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 /**
- * Маршрутизатор. Получает сырой текст от пользователя, находит нужную команду и вызывает её
+ * Маршрутизатор. <br>
+ * Получает сырой текст от пользователя, находит нужную команду и вызывает её
  */
 public class CommandDispatcher {
+
+    /**
+     * Команда принудительной отмены активного диалога.
+     */
+    private static final String CMD_EXIT = "/exit";
+
+    /**
+     * Сообщение об отмене активного диалога.
+     */
+    private static final String CANCELLED = "Диалог отменён.";
 
     /**
      * Хранилище зарегистрированных команд, в котором ищем команду по ключу.
@@ -18,54 +27,64 @@ public class CommandDispatcher {
     private final CommandRegistry registry;
 
     /**
-     * Сервис пошагового чекина.
+     * Координатор диалоговых сессий.
      */
-    private final CheckinFsmService checkinFsmService;
+    private final SessionService sessionService;
 
     /**
-     * Конструктор диспетчера.
+     * Создаёт диспетчер сообщений.
      *
-     * @param registry          хранилище команд
-     * @param checkinFsmService сервис пошагового чекина
+     * @param registry           реестр команд
+     * @param sessionService координатор диалоговых сессий
+     * @throws NullPointerException если любой из аргументов равен {@code null}
      */
-    public CommandDispatcher(CommandRegistry registry, CheckinFsmService checkinFsmService) {
-        this.registry = Objects.requireNonNull(registry, "registry не может быть null");
-        this.checkinFsmService = Objects.requireNonNull(checkinFsmService,
-                "checkinFsmService не может быть null");
+    public CommandDispatcher(CommandRegistry registry, SessionService sessionService) {
+        this.registry = Objects.requireNonNull(
+                registry, "registry не может быть null"
+        );
+        this.sessionService = Objects.requireNonNull(
+                sessionService, "sessionService не может быть null"
+        );
     }
 
     /**
-     * Обработка входящего сообщения.
+     * Обрабатывает входящее сообщение пользователя.
      *
-     * @param userId id пользователя
-     * @param text   текст сообщения
+     * @param userId внутренний идентификатор пользователя
+     * @param text   текст сообщения или значение нажатой кнопки
      * @return ответ бота
+     * @throws NullPointerException если {@code userId} равен {@code null}
      */
     public BotResponse handle(UUID userId, String text) {
+        Objects.requireNonNull(userId, "userId не может быть null");
+
         if (text == null || text.isBlank()) {
-            return new BotResponse(userId, "Сообщение не может быть пустым!");
+            return new BotResponse("Сообщение не может быть пустым!");
+        }
+
+        String trimmed = text.trim();
+
+        // Команда /exit прерывает активную диалоговую сессию до обработки шагов FSM
+        if (CMD_EXIT.equalsIgnoreCase(trimmed) && sessionService.hasActiveSession(userId)) {
+            sessionService.cancel(userId);
+            return new BotResponse(CANCELLED);
+        }
+
+        // Проверяем активную диалоговую сессию (до парсинга остальных команд)
+        if (sessionService.hasActiveSession(userId)) {
+            return sessionService.handle(userId, trimmed);
         }
 
         // Разрезаем строку на части по регулярному выражению
-        String[] parts = text.trim().split("\\s+");
+        String[] parts = trimmed.split("\\s+");
         String commandKey = parts[0];
         String[] args = Arrays.copyOfRange(parts, 1, parts.length);
 
-        // Сначала проверяем, есть ли активная сессия чекина
-        if (checkinFsmService.hasActiveSession(userId)) {
-            return new BotResponse(userId, checkinFsmService.handle(userId, text));
-        }
-
-        // Ищем команду в хранилище
-        Optional<BotCommand> command = this.registry.find(commandKey);
-
-        // Если не нашли - возвращаем сообщение об ошибке
+        Optional<BotCommand> command = registry.find(commandKey);
         if (command.isEmpty()) {
-            return new BotResponse(userId, "Неизвестная команда. Введите /help для справки.");
+            return new BotResponse("Неизвестная команда. Введите /help для справки.");
         }
 
-        // Если нашли - выполняем и возвращаем результат
-        String responseText = command.get().execute(userId, args);
-        return new BotResponse(userId, responseText);
+        return command.get().execute(userId, args);
     }
 }
