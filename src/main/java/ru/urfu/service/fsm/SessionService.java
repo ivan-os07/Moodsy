@@ -1,5 +1,6 @@
 package ru.urfu.service.fsm;
 
+import org.apache.commons.lang3.StringUtils;
 import ru.urfu.application.BotResponse;
 import ru.urfu.repository.MoodRepository;
 import ru.urfu.service.analytics.MoodAnalyticsService;
@@ -14,7 +15,6 @@ import ru.urfu.service.link.LinkService;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -101,7 +101,7 @@ public class SessionService {
 
         DialogState state = entryStates.get(dialogType);
 
-        return state.handle(userId, normalize(text));
+        return state.handle(userId, StringUtils.trimToEmpty(text));
     }
 
     /**
@@ -121,18 +121,9 @@ public class SessionService {
                         "Активный диалог не найден для пользователя: " + userId
                 ));
 
-        return state.handle(userId, normalize(text));
+        return state.handle(userId, StringUtils.trimToEmpty(text));
     }
 
-    /**
-     * Приводит входной текст к виду, с которым работают состояния.
-     *
-     * @param text исходный текст, может быть {@code null}
-     * @return текст без пробелов по краям либо пустая строка
-     */
-    private static String normalize(String text) {
-        return Optional.ofNullable(text).map(String::trim).orElse("");
-    }
 
     /**
      * Проверяет наличие активной сессии у пользователя.
